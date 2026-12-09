@@ -412,11 +412,13 @@ function paintTopbar() {
       d.textContent = new Date().toLocaleDateString("sl-SI", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     } catch (e) { d.textContent = ""; }
   }
-  const m = $("topbarMoon");
-  if (m) {
+  const moons = document.querySelectorAll("#topbarMoon, [data-moon]");
+  if (moons.length) {
     const ph = moonPhase(new Date());
-    m.innerHTML = `${moonSvg(ph.p)}<span>${ph.name}</span>`;
-    m.title = `Luna nocoj: ${ph.name.toLowerCase()}, osvetljena ${ph.lit} %`;
+    moons.forEach((m) => {
+      m.innerHTML = `${moonSvg(ph.p)}<span>${ph.name}</span>`;
+      m.title = `Luna nocoj: ${ph.name.toLowerCase()}, osvetljena ${ph.lit} %`;
+    });
   }
 }
 
@@ -444,32 +446,40 @@ function initChrome() {
   window.addEventListener("au-auth", paintAuthNav);
 }
 
-/* Mobilni meni: razpade pod glavo (CSS), tukaj samo preklop razreda. */
+/* Mobilni meni: na ozkih zaslonih rubrike odpre gumb s tremi črtami (CSS skrbi za videz). */
 function initMobileNav() {
   const header = document.querySelector(".site-header");
   const btn = document.querySelector(".nav-toggle");
   const nav = document.getElementById("mainNav");
   if (!header || !btn || !nav) return;
 
-  const setOpen = (open) => {
+  const isOpen = () => header.classList.contains("nav-open");
+  const setOpen = (open, restoreFocus) => {
+    if (open) header.style.setProperty("--hdr-bottom", Math.round(header.getBoundingClientRect().bottom) + "px");
     header.classList.toggle("nav-open", !!open);
     document.body.classList.toggle("nav-lock", !!open);
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     btn.setAttribute("aria-label", open ? "Zapri meni" : "Odpri meni");
+    if (open) {
+      const first = nav.querySelector(".chip.is-active, .chip");
+      if (first) first.focus({ preventScroll: true });
+    } else if (restoreFocus) {
+      btn.focus();
+    }
   };
 
   btn.addEventListener("click", (e) => {
     e.preventDefault();
-    setOpen(!header.classList.contains("nav-open"));
+    setOpen(!isOpen());
   });
   nav.addEventListener("click", (e) => {
-    if (e.target.closest("a")) setOpen(false);
+    if (e.target.closest("a, button") && isOpen()) setOpen(false);
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") setOpen(false);
+    if (e.key === "Escape" && isOpen()) setOpen(false, true);
   });
   window.addEventListener("resize", () => {
-    if (window.innerWidth > 860) setOpen(false);
+    if (window.innerWidth > 860 && isOpen()) setOpen(false);
   });
 }
 
@@ -487,6 +497,8 @@ function paintAuthNav() {
   })();
   if (!slot) return;
   const u = window.AUAuth && AUAuth.current && AUAuth.current();
+  const menuLink = $("navAuthLink");
+  if (menuLink) menuLink.textContent = u ? "Moj profil" : "Prijava";
   if (u) {
     const av = u.avatar ? `<img src="${escapeHtml(u.avatar)}" alt="">` : "";
     slot.innerHTML = `<a class="nav-user" href="prijava.html">${av}<span>${escapeHtml(u.name)}</span></a>`;
@@ -1066,6 +1078,13 @@ function initFilters() {
       else c.removeAttribute("aria-current");
     });
     renderFeed();
+    // Rubrika, izbrana v glavi ali meniju, pokaže rezultate, če so izven pogleda.
+    const target = $("feedSection") || $("feed");
+    const r = target && target.getBoundingClientRect();
+    if (r && (r.top > window.innerHeight * 0.6 || r.bottom < 0) && target.scrollIntoView) {
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      requestAnimationFrame(() => target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }));
+    }
   });
 
   let debounce;

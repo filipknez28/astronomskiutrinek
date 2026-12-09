@@ -1022,6 +1022,26 @@ function setFormCats(win, cats) {
   check("Javne strani imajo RSS povezavo",
     ["index.html", "novice.html", "clanek.html", "o-strani.html"].every((f) => fs.readFileSync(path.join(__dirname, f), "utf8").includes("application/rss+xml")));
 
+  // 26. Mobilni meni z rubrikami
+  {
+    const d = seoHome.document;
+    const btn = d.querySelector(".nav-toggle");
+    const header = d.querySelector(".site-header");
+    check("Glava ima gumb za meni, povezan z rubrikami",
+      !!btn && btn.getAttribute("aria-controls") === "mainNav" && btn.getAttribute("aria-expanded") === "false");
+    btn.click();
+    check("Gumb odpre meni in zaklene drsenje strani",
+      header.classList.contains("nav-open") && d.body.classList.contains("nav-lock") && btn.getAttribute("aria-expanded") === "true");
+    const cat = [...d.querySelectorAll("#chips .chip")].find((c) => c.dataset.filter === "Planeti");
+    cat.click();
+    check("Izbira rubrike zapre meni in filtrira novice",
+      !header.classList.contains("nav-open") && !d.body.classList.contains("nav-lock") && cat.classList.contains("is-active"));
+    btn.click();
+    d.dispatchEvent(new seoHome.KeyboardEvent("keydown", { key: "Escape" }));
+    check("Tipka Esc zapre meni", !header.classList.contains("nav-open"));
+    check("Luna je prikazana tudi v meniju", /Luna nocoj/.test(d.querySelector("[data-moon]").title || ""));
+  }
+
   console.log(`\nRezultat: ${pass} opravljenih, ${fail} neuspešnih`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error("Napaka v testu:", e); process.exit(1); });

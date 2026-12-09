@@ -32,6 +32,7 @@
       <span class="brand-name">Astronomski utrinek</span>
     </a>
     <nav class="section-nav" id="mainNav" aria-label="Rubrike">
+      <p class="nav-heading">Rubrike</p>
       <div class="chips" id="chips">
         <a class="chip" href="novice.html">Vse novice</a>
         <a class="chip" href="novice.html?k=Vesolje">Vesolje</a>
@@ -40,11 +41,21 @@
         <a class="chip" href="novice.html?k=Opazovanje">Opazovanje</a>
         <a class="chip" href="novice.html?k=Raziskave">Raziskave</a>
       </div>
+      <div class="nav-more">
+        <span class="nav-more-links">
+          <a class="nav-more-link" data-nav="about" href="o-strani.html">O strani</a>
+          <a class="nav-more-link nav-auth-link" id="navAuthLink" href="prijava.html">Prijava</a>
+        </span>
+        <span class="moon" data-moon></span>
+      </div>
     </nav>
     <div class="header-actions">
       <span class="moon" id="topbarMoon"></span>
       <a class="header-link" data-nav="about" href="o-strani.html">O strani</a>
       <span class="auth-slot" id="authSlot"></span>
+      <button class="nav-toggle" type="button" aria-controls="mainNav" aria-expanded="false" aria-label="Odpri meni">
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+      </button>
     </div>
   </div>
 </header>
