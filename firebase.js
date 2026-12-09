@@ -1,6 +1,7 @@
-/* ===== Firebase Realtime Database — REST odjemalec (testni način) =====
-   V testnem načinu pravila dovoljujejo branje in pisanje brez prijave,
-   zato je za statično stran dovolj preprost REST API (brez SDK-ja).
+/* ===== Firebase Realtime Database — REST odjemalec =====
+   Preprost REST API (brez SDK-ja baze). Zapisi in branje zasebnih vej
+   (statistika, mediji, seznam bralcev) pošljejo ID žeton prijavljenega
+   Google računa, da pravila baze (database.rules.json) prepoznajo urednika.
 
    Če konfiguracija ni izpolnjena, se stran samodejno obnaša kot prej:
    članki se shranjujejo samo v brskalnik (localStorage).
@@ -21,10 +22,25 @@ window.FB = (function () {
 
   /* Prijavljen Firebase uporabnik (Google) pošlje ob zapisih svoj ID žeton,
      da lahko pravila baze ločijo urednika od obiskovalca. */
+  let authReady = null;
+  function waitForAuth(fb) {
+    // Po osvežitvi Firebase Auth sejo obnovi z zamikom — počakaj nanjo (največ 4 s).
+    if (!authReady) {
+      authReady = new Promise((resolve) => {
+        const done = setTimeout(resolve, 4000);
+        try {
+          const off = fb.auth().onAuthStateChanged(() => { clearTimeout(done); off(); resolve(); });
+        } catch (e) { clearTimeout(done); resolve(); }
+      });
+    }
+    return authReady;
+  }
   async function idToken() {
     try {
       const fb = window.firebase;
-      const u = fb && fb.apps && fb.apps.length && fb.auth ? fb.auth().currentUser : null;
+      if (!fb || !fb.apps || !fb.apps.length || !fb.auth) return "";
+      await waitForAuth(fb);
+      const u = fb.auth().currentUser;
       return u ? await u.getIdToken() : "";
     } catch (e) {
       return "";
@@ -118,7 +134,7 @@ window.FB = (function () {
 
   /* Vsi registrirani uporabniki (za razdelek Uporabniki) */
   async function loadUsers() {
-    const data = await req("users");
+    const data = await req("users", { auth: true });
     if (!data || typeof data !== "object") return [];
     return Object.entries(data)
       .filter(([, u]) => u && typeof u === "object")
@@ -133,25 +149,21 @@ window.FB = (function () {
   }
 
   async function saveRole(userId, roleObj) {
+    // Vloge so javno berljive (preverjanje banov) — e-naslova vanje ne pišemo.
+    const { email, ...pub } = roleObj || {};
     await req("roles/" + encodeURIComponent(userId), {
       method: "PUT",
-      body: JSON.stringify(roleObj)
+      body: JSON.stringify(pub)
     });
   }
 
   async function saveUser(user) {
     if (!user || !user.id) return;
+    const { pass, ...pub } = user; // zgoščeno geslo nikoli ne gre v oblak
     await req("users/" + encodeURIComponent(user.id), {
       method: "PUT",
-      body: JSON.stringify(user)
+      body: JSON.stringify(pub)
     });
-    if (user.email) {
-      const key = encodeURIComponent(String(user.email).toLowerCase().replace(/\./g, ","));
-      await req("usersByEmail/" + key, {
-        method: "PUT",
-        body: JSON.stringify({ id: user.id })
-      });
-    }
   }
 
   /* Izbriši uporabnika (profil in vpis po e-naslovu) */
@@ -168,15 +180,6 @@ window.FB = (function () {
   async function deleteRole(userId) {
     if (!userId) return;
     await req("roles/" + encodeURIComponent(userId), { method: "DELETE" });
-  }
-
-  async function loadUserByEmail(email) {
-    const key = encodeURIComponent(String(email || "").toLowerCase().replace(/\./g, ","));
-    if (!key) return null;
-    const ref = await req("usersByEmail/" + key);
-    if (!ref || !ref.id) return null;
-    const user = await req("users/" + encodeURIComponent(ref.id));
-    return user && typeof user === "object" ? { ...user, id: user.id || ref.id } : null;
   }
 
   async function loadSiteProfile() {
@@ -264,7 +267,6 @@ window.FB = (function () {
     saveUser,
     deleteUser,
     deleteRole,
-    loadUserByEmail,
     loadSiteProfile,
     saveSiteProfile,
     loadSiteCategories,

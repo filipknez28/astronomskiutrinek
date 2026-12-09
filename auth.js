@@ -84,16 +84,10 @@
 
   async function login(email, password) {
     email = String(email || "").trim().toLowerCase();
-    let user = loadUsers().find((u) => u.email === email);
-    if (!user && global.FB && FB.loadUserByEmail) {
-      try { user = await FB.loadUserByEmail(email); } catch (e) { /* offline */ }
-      if (user) {
-        const others = loadUsers().filter((u) => u.id !== user.id && u.email !== user.email);
-        others.push(user);
-        saveUsers(others);
-      }
-    }
-    if (!user || user.pass !== await digest(password)) throw new Error("Napačen e-naslov ali geslo.");
+    // Gesla ostanejo samo v tem brskalniku (zgoščena) — v javno bazo jih ne pošiljamo.
+    const user = loadUsers().find((u) => u.email === email);
+    if (!user) throw new Error("Tega profila v tem brskalniku ni. Na drugi napravi se prijavi z Googlom ali ustvari profil.");
+    if (user.pass !== await digest(password)) throw new Error("Napačen e-naslov ali geslo.");
     setSession(user);
     return current();
   }
@@ -115,8 +109,7 @@
           name: next.name,
           email: next.email,
           avatar: next.avatar,
-          provider: next.provider || "local",
-          pass: next.pass || ""
+          provider: next.provider || "local"
         });
       } catch (e) { /* ignore */ }
     }
@@ -143,8 +136,7 @@
           name,
           email: next.email,
           avatar: next.avatar,
-          provider: next.provider || "local",
-          pass: next.pass || ""
+          provider: next.provider || "local"
         });
       } catch (e) { /* ignore */ }
     }
@@ -182,7 +174,7 @@
       if (global.FB.loadRoles && global.FB.saveRole) {
         const all = await global.FB.loadRoles().catch(() => ({}));
         const cur = (all && all[user.id]) || {};
-        await global.FB.saveRole(user.id, { ...cur, role: "admin", email: user.email, name: user.name, updatedAt: Date.now() });
+        await global.FB.saveRole(user.id, { ...cur, role: "admin", name: user.name, updatedAt: Date.now() });
       }
     } catch (e) { /* offline */ }
     try {

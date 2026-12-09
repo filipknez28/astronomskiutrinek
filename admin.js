@@ -211,7 +211,7 @@ function initEditorLogin() {
       try {
         const u = await AUAuth.loginGoogle();
         if (u === null) return; // preusmeritev na Google — nadaljujemo po vrnitvi
-        if (isOwner()) enterEditor();
+        if (canEditArticles()) enterEditor();
         else showErr("Račun " + (u.email || "brez e-pošte") + " ni uredniški. Prijavi se z uredniškim Google računom.");
       } catch (e) {
         showErr(e.message || "Prijava ni uspela.");
@@ -221,7 +221,7 @@ function initEditorLogin() {
     });
   }
   window.addEventListener("au-auth", () => {
-    if (isOwner() && $("adminPanel").classList.contains("hidden")) enterEditor();
+    if (canEditArticles() && $("adminPanel").classList.contains("hidden")) enterEditor();
   });
 }
 
@@ -232,7 +232,7 @@ function enterEditor() {
     roles[u.id] = { ...(roles[u.id] || getRoleForUser(u.id)), role: "admin" };
     saveLocalRoles();
     if (fbReady() && FB.saveRole) {
-      FB.saveRole(u.id, { ...roles[u.id], email: u.email, name: u.name, updatedAt: Date.now() })
+      FB.saveRole(u.id, { ...roles[u.id], name: u.name, updatedAt: Date.now() })
         .catch(() => { /* offline */ });
     }
   }
@@ -1562,6 +1562,8 @@ function openUserDrawer(id) {
   const images = st.list.filter((c) => c.image);
   const links = st.list.filter((c) => c.link);
   const current = r.role === "admin" ? "Admin" : r.role === "moderator" ? "Moderator" : "Bralec";
+  // Vloge, bane in brisanje računov ureja samo lastnik (uredniški e-naslov) — tako zahtevajo tudi pravila baze.
+  const owner = isOwner();
 
   $("userDrawerInner").innerHTML = `
     <div class="drawer-head">
@@ -1580,9 +1582,9 @@ function openUserDrawer(id) {
       <div><dt>Povezave</dt><dd>${st.links}</dd></div>
     </dl>
 
-    <section class="drawer-section">
+    ${owner ? `<section class="drawer-section">
       <h3>Vloga</h3>
-      <p class="side-note">Trenutno: <strong>${current}</strong>${banned ? `, banan do ${escapeHtml(formatDate(new Date(r.bannedUntil)))}` : ""}. Moderator lahko briše komentarje, admin tudi odgovarja v imenu uredništva.</p>
+      <p class="side-note">Trenutno: <strong>${current}</strong>${banned ? `, banan do ${escapeHtml(formatDate(new Date(r.bannedUntil)))}` : ""}. Moderator lahko briše komentarje. Admin z Google računom lahko odpre uredništvo in piše članke.</p>
       <div class="drawer-actions">
         ${r.role !== "moderator" ? `<button class="btn btn-small" type="button" data-action="moderator">Moderator</button>` : ""}
         ${r.role !== "admin" ? `<button class="btn btn-small" type="button" data-action="admin">Admin</button>` : ""}
@@ -1599,7 +1601,7 @@ function openUserDrawer(id) {
              <button class="btn btn-small btn-danger-ghost" type="button" data-action="ban-7">7 dni</button>
              <button class="btn btn-small btn-danger-ghost" type="button" data-action="ban-30">30 dni</button>`}
       </div>
-    </section>
+    </section>` : ""}
 
     ${images.length ? `<section class="drawer-section">
       <h3>Deljene slike</h3>
@@ -1624,16 +1626,16 @@ function openUserDrawer(id) {
       </div>
     </section>
 
-    <section class="drawer-section drawer-danger">
+    ${owner ? `<section class="drawer-section drawer-danger">
       <h3>Izbriši račun</h3>
       <p class="side-note">Odstrani profil, vlogo in vse komentarje tega bralca, tudi iz oblaka. Tega ni mogoče razveljaviti.</p>
       <button class="btn btn-small btn-danger-ghost" type="button" id="deleteUserBtn">${ICO("trash")}Izbriši uporabnika</button>
-    </section>`;
+    </section>` : ""}`;
 
   drawer.classList.remove("hidden");
   drawer.setAttribute("aria-hidden", "false");
   $("drawerClose").addEventListener("click", closeDrawer);
-  $("deleteUserBtn").addEventListener("click", () => { deleteUserAccount(u); });
+  if ($("deleteUserBtn")) $("deleteUserBtn").addEventListener("click", () => { deleteUserAccount(u); });
   drawer.querySelectorAll("[data-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const now = Date.now();
@@ -2328,7 +2330,7 @@ async function startAdmin() {
   initEditorLogin();
   await syncFromCloud();
   await syncRolesFromCloud();
-  if (isOwner()) enterEditor();
+  if (canEditArticles()) enterEditor();
   else {
     $("loginModal").classList.remove("hidden");
     $("adminPanel").classList.add("hidden");

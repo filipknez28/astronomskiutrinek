@@ -1217,10 +1217,12 @@ function canModerateComments() {
   const r = getRoleForUser(u.id);
   return r.role === "moderator" || r.role === "admin";
 }
+/* Kdo sme v uredništvo: lastnik (uredniški e-naslov) ali admin, prijavljen z Googlom.
+   Google je pogoj, ker pravila baze admina prepoznajo po Firebase Auth uid (roles/{uid}). */
 function canEditArticles() {
   if (isOwner()) return true;
   const u = currentUser();
-  if (!u) return false;
+  if (!u || u.provider !== "google") return false;
   return getRoleForUser(u.id).role === "admin";
 }
 /* ---------- Komentarji ---------- */
@@ -1323,7 +1325,6 @@ function attachCommentEvents(c) {
     if (fbReady() && FB.deleteComment) {
       try { await FB.deleteComment(currentArticleId, c.id); } catch (e) { /* ignore */ }
     }
-    if ($("usersList")) renderUsersList();
   });
   const edit = root.querySelector(`[data-edit="${c.id}"]`);
   if (edit) edit.addEventListener("click", () => startEditComment(c));
@@ -1401,7 +1402,6 @@ function toggleReplyForm(c) {
     saveLocalComments(currentArticleId, list);
     renderCommentList(list);
     if (fbReady() && FB.saveComment) { try { await FB.saveComment(currentArticleId, reply); } catch (e) { /* ignore */ } }
-    if ($("usersList")) renderUsersList();
   });
   $("replyCancel-" + c.id).addEventListener("click", () => { wrap.innerHTML = ""; });
 }
@@ -1482,7 +1482,6 @@ async function initComments(articleId) {
       if (fbReady() && FB.saveComment) {
         try { await FB.saveComment(currentArticleId, comment); } catch (err) { /* ignore */ }
       }
-      if ($("usersList")) renderUsersList();
     });
   }
   initCommentExtras();
@@ -1658,9 +1657,7 @@ function safeUrl(u) {
 }
 
 function canPostOfficial() {
-  if (isOwner()) return true;
-  const u = currentUser();
-  return !!u && getRoleForUser(u.id).role === "admin";
+  return canEditArticles();
 }
 
 function officialAuthor() {

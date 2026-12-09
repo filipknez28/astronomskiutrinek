@@ -852,6 +852,72 @@ function setFormCats(win, cats) {
     starHome.document.getElementById("featuredTitle").textContent === "Raketa in vesolje hkrati" &&
     starHome.document.getElementById("featuredBadge").textContent === "Izbor urednika");
 
+  console.log("▶ Varnost…");
+
+  // 19. firebase.js: geslo in e-naslovi ne gredo v javno berljive veje
+  const fbJs = fs.readFileSync(path.join(__dirname, "firebase.js"), "utf8");
+  const fbDom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/", runScripts: "outside-only" });
+  const sent = [];
+  fbDom.window.FIREBASE_CONFIG = { databaseURL: "https://primerbaza-test.firebaseio.com" };
+  fbDom.window.fetch = (url, opt) => { sent.push({ url, ...opt }); return Promise.resolve({ ok: true, json: async () => null }); };
+  fbDom.window.eval(fbJs);
+  const realFB = fbDom.window.FB;
+  realFB.isConfigured = () => true;
+  await realFB.saveUser({ id: "u-1", name: "Bralec", email: "b@test.si", pass: "abc123hash" });
+  await realFB.saveRole("u-1", { role: "moderator", email: "b@test.si", name: "Bralec" });
+  check("Zgoščeno geslo se ne pošlje v oblak", sent.length && sent.every((r) => !String(r.body || "").includes("abc123hash")));
+  check("Vloga v oblaku ne vsebuje e-naslova",
+    sent.some((r) => /roles\/u-1/.test(r.url) && !String(r.body).includes("b@test.si")));
+  check("Brez indeksa usersByEmail (e-naslovi niso javno berljivi)", !sent.some((r) => /usersByEmail/.test(r.url)));
+  check("firebase.js ne ponuja več prijave z geslom iz oblaka", !fbJs.includes("loadUserByEmail"));
+
+  // 20. Pravila baze
+  const rules = JSON.parse(fs.readFileSync(path.join(__dirname, "database.rules.json"), "utf8")).rules;
+  check("Pravila: privzeto ni ne branja ne pisanja", rules[".read"] === false && rules[".write"] === false);
+  check("Pravila: članke piše samo urednik (preverjen e-naslov) ali admin",
+    rules.articles[".read"] === true && /email_verified/.test(rules.articles[".write"]) &&
+    rules.articles[".write"].includes("filip.knez28@gmail.com") && /roles.*auth\.uid/.test(rules.articles[".write"]));
+  check("Pravila: statistika in mediji so zasebni", rules.stats[".read"] !== true && rules.media[".read"] !== true);
+  check("Pravila: ogled lahko le poveča števec za 1",
+    /data\.val\(\) : 0\) \+ 1/.test(rules.stats.views.$articleId[".write"]));
+  check("Pravila: seznam bralcev ni javen, gesla ni mogoče shraniti",
+    rules.users[".read"] !== true && rules.users.$uid.pass[".validate"] === false);
+  check("Pravila: uradni odgovor lahko objavi samo uredništvo",
+    /official/.test(rules.comments.$articleId.$commentId[".validate"]));
+  check("Pravila: vloge (bane) ureja samo lastnik",
+    !/roles'\)\.child\(auth\.uid/.test(rules.roles[".write"]));
+
+  // 21. Dostop do uredništva: admin samo z Google računom
+  const mkAdminWin = (provider) => {
+    const f = makeFB();
+    f.roles["adm-1"] = { role: "admin", bannedUntil: null };
+    f.users["u-z"] = { id: "u-z", name: "Zvezdica", email: "z@test.si", avatar: "" };
+    return boot("admin.html", "http://localhost/admin.html", {
+      FB: f,
+      storage: { local: { "astronomski-utrinek-user": JSON.stringify({ id: "adm-1", name: "Pomočnik", email: "pomocnik@test.si", provider }) } },
+      nav: { url: "" }
+    });
+  };
+  const gAdmin = mkAdminWin("google");
+  const lAdmin = mkAdminWin("local");
+  await tick(150);
+  check("Admin z Google računom odpre uredništvo", !gAdmin.document.getElementById("adminPanel").classList.contains("hidden"));
+  check("Admin z lokalnim profilom ne odpre uredništva", lAdmin.document.getElementById("adminPanel").classList.contains("hidden"));
+  goTo(gAdmin, "uporabniki");
+  await tick(60);
+  const gCard = gAdmin.document.querySelector('#usersList .user-card[data-uid="u-z"]');
+  gCard.click();
+  check("Admin (ne lastnik) ne vidi upravljanja vlog in brisanja računov",
+    !gAdmin.document.getElementById("userDrawer").classList.contains("hidden") &&
+    !gAdmin.document.querySelector("#userDrawer [data-action]") && !gAdmin.document.getElementById("deleteUserBtn"));
+
+  // 22. Prijava z geslom na drugi napravi jasno usmeri na Google
+  const otherDevice = boot("prijava.html", "http://localhost/prijava.html", { FB: makeFB(), nav: { url: "" } });
+  await tick(50);
+  let loginMsg = "";
+  try { await otherDevice.AUAuth.login("zvezda@test.si", "geslo123"); } catch (e) { loginMsg = e.message; }
+  check("Prijava profila, ki ga v brskalniku ni, pove, naj uporabi Google", /Googlom/.test(loginMsg));
+
   console.log(`\nRezultat: ${pass} opravljenih, ${fail} neuspešnih`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error("Napaka v testu:", e); process.exit(1); });
