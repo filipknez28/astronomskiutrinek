@@ -707,7 +707,7 @@ function renderArticles() {
         <td class="col-date">${when}</td>
         <td class="num">${live ? nf(views) : "<span class='faint'>—</span>"}</td>
         <td class="col-actions">
-          ${live ? `<a class="icon-btn" href="${escapeHtml(articleUrl(a.id))}" target="_blank" rel="noopener" title="Odpri na strani" aria-label="Odpri na strani">${ICO("external")}</a>` : ""}
+          ${live ? `<a class="icon-btn" href="${escapeHtml(articleUrl(a))}" target="_blank" rel="noopener" title="Odpri na strani" aria-label="Odpri na strani">${ICO("external")}</a>` : ""}
           <button type="button" class="icon-btn danger admin-item-delete" data-delete="${escapeHtml(a.id)}" title="Izbriši članek" aria-label="Izbriši članek">${ICO("trash")}</button>
         </td>
       </tr>`;
@@ -959,6 +959,8 @@ function paintSerp() {
   const desc = ($("fMeta").value.trim() || $("fSummary").value.trim() || "Opis se prikaže pod naslovom v rezultatih iskanja.");
   $("serpTitle").textContent = (title + " — Astronomski Utrinek").slice(0, 70);
   $("serpDesc").textContent = desc.length > 158 ? desc.slice(0, 157) + "…" : desc;
+  const url = document.querySelector(".serp-url");
+  if (url) url.textContent = "astronomskiutrinek.top › novica › " + slugify(title).slice(0, 40);
 }
 
 function autoGrow(el) {

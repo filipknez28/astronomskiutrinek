@@ -173,10 +173,9 @@ function setFormCats(win, cats) {
     !fbConfig.includes("VAS-PROJEKT"));
   check("firebase-config.js definira popravljeni uredniški e-naslov (filip.knez28@gmail.com)",
     fbConfig.includes("EDITOR_EMAILS") && fbConfig.includes("filip.knez28@gmail.com"));
-  check("robots.txt in sitemap obstajata",
-    fs.existsSync(path.join(__dirname, "robots.txt")) &&
-    fs.existsSync(path.join(__dirname, "sitemap.xml")) &&
-    fs.readFileSync(path.join(__dirname, "robots.txt"), "utf8").includes("astronomskiutrinek.top"));
+  check("robots.txt kaže na samodejni sitemap (statičnega ni več)",
+    fs.readFileSync(path.join(__dirname, "robots.txt"), "utf8").includes("astronomskiutrinek.top/sitemap.xml") &&
+    !fs.existsSync(path.join(__dirname, "sitemap.xml")) && fs.existsSync(path.join(__dirname, "api", "sitemap.js")));
   check("Naslovnica ima SEO opis in canonical",
     !!document.querySelector("meta[name='description']") &&
     !!document.querySelector("link[rel='canonical']"));
@@ -919,6 +918,109 @@ function setFormCats(win, cats) {
   let loginMsg = "";
   try { await otherDevice.AUAuth.login("zvezda@test.si", "geslo123"); } catch (e) { loginMsg = e.message; }
   check("Prijava profila, ki ga v brskalniku ni, pove, naj uporabi Google", /Googlom/.test(loginMsg));
+
+  console.log("▶ SEO (strežniške funkcije)…");
+
+  // 23. Lažna baza za funkcije v api/ (brez omrežja)
+  const pastIso = new Date(Date.now() - 3600000).toISOString();
+  const futureIso = new Date(Date.now() + 86400000).toISOString();
+  const DB = {
+    "pub-1": { title: "Webb ujel najbolj oddaljeno galaksijo", summary: "Teleskop je potrdil galaksijo <iz> zgodnjega vesolja.", content: "<p>Prvi odstavek.</p><script>alert(1)</script><p onclick=\"x()\">Drugi.</p><img src=\"data:image/png;base64,AAAA\">", image: "data:image/png;base64,iVBORw0KGgo=", categories: ["Vesolje", "Raziskave"], category: "Vesolje", date: "2026-12-08", status: "published", author: "Filip Knez", editedAt: pastIso },
+    "pub-2": { title: "Čudoviti Šmarnogorski žarek", summary: "Povzetek.", content: "Navadno besedilo\nv dveh vrsticah.", image: "assets/seed-comet.jpg", category: "Opazovanje", date: "2026-12-01", status: "published" },
+    "draft-1": { title: "Skrit osnutek", summary: "x", content: "x", date: "2026-12-09", status: "draft" },
+    "sched-1": { title: "Jutri", summary: "x", content: "x", date: "2026-12-10", status: "scheduled", publishAt: futureIso }
+  };
+  const realFetch = global.fetch;
+  global.fetch = async (url) => {
+    const m = String(url).match(/\/articles(?:\/([^.]+))?\.json$/);
+    const body = !m ? null : m[1] ? (DB[decodeURIComponent(m[1])] || null) : DB;
+    return { ok: true, json: async () => body };
+  };
+  const call = async (mod, query) => {
+    const out = { status: 200, headers: {}, body: "" };
+    const res = {
+      setHeader(k, v) { out.headers[k.toLowerCase()] = v; },
+      status(c) { out.status = c; return res; },
+      send(b) { out.body = b; return res; },
+      end() { return res; }
+    };
+    await require(path.join(__dirname, "api", mod))({ query }, res);
+    return out;
+  };
+  const seoLib = require(path.join(__dirname, "lib", "seo.js"));
+  check("Opis v povezavi brez šumnikov in ločil",
+    seoLib.slugify("Čudoviti Šmarnogorski žarek!") === "cudoviti-smarnogorski-zarek");
+  check("Odjemalec in strežnik naredita enako povezavo", (() => {
+    const w = boot("index.html", "http://localhost/index.html", { FB: makeFB(), nav: { url: "" } });
+    return w.eval("slugify('Čudoviti Šmarnogorski žarek!')") === seoLib.slugify("Čudoviti Šmarnogorski žarek!");
+  })());
+
+  const page = await call("clanek.js", { id: "pub-1", slug: "webb-ujel-najbolj-oddaljeno-galaksijo" });
+  check("Strežnik izriše članek (200, naslov v <title> in <h1>)",
+    page.status === 200 && page.body.includes("<title>Webb ujel najbolj oddaljeno galaksijo — Astronomski Utrinek</title>") &&
+    page.body.includes('<h1 id="articleModalTitle">Webb ujel najbolj oddaljeno galaksijo</h1>'));
+  check("Članek ima kanonično povezavo /novica/{id}/{opis}",
+    page.body.includes('<link rel="canonical" href="https://astronomskiutrinek.top/novica/pub-1/webb-ujel-najbolj-oddaljeno-galaksijo" />'));
+  check("Meta opis, Open Graph in Twitter kartica so vstavljeni",
+    page.body.includes('<meta name="description" content="Teleskop je potrdil galaksijo &lt;iz&gt; zgodnjega vesolja." />') &&
+    page.body.includes('property="og:type" content="article"') && page.body.includes('name="twitter:card" content="summary_large_image"') &&
+    (page.body.match(/<meta name="description"/g) || []).length === 1 && (page.body.match(/<title>/g) || []).length === 1);
+  check("Base64 naslovna slika dobi pravi URL (/slika/{id})",
+    page.body.includes('property="og:image" content="https://astronomskiutrinek.top/slika/pub-1"'));
+  const ld = JSON.parse(page.body.match(/<script type="application\/ld\+json" id="jsonld-dynamic">([\s\S]*?)<\/script>/)[1]);
+  const art = ld["@graph"].find((n) => n["@type"] === "NewsArticle");
+  check("JSON-LD NewsArticle z datumi, avtorjem in založnikom",
+    art && art.datePublished === "2026-12-08" && art.dateModified === new Date(pastIso).toISOString() &&
+    art.author.name === "Filip Knez" && art.publisher.logo.url.endsWith("favicon-512.png") &&
+    ld["@graph"].some((n) => n["@type"] === "BreadcrumbList"));
+  check("Besedilo članka je v HTML, brez skript, dogodkov in base64 slik",
+    page.body.includes("<p>Prvi odstavek.</p>") && !page.body.includes("alert(1)") &&
+    !page.body.includes("onclick=") && !page.body.includes("base64,AAAA"));
+  check("Relativne poti delujejo tudi pod /novica/ (base href)", page.body.includes('<base href="/" />'));
+  check("Strežniška stran se predpomni na robu (s-maxage)", /s-maxage=\d+/.test(page.headers["cache-control"]));
+
+  const wrongSlug = await call("clanek.js", { id: "pub-1", slug: "star-naslov" });
+  check("Napačen ali star opis v povezavi preusmeri (301) na kanonično",
+    wrongSlug.status === 301 && wrongSlug.headers.location === "/novica/pub-1/webb-ujel-najbolj-oddaljeno-galaksijo");
+  const draftPage = await call("clanek.js", { id: "draft-1", slug: "skrit-osnutek" });
+  const schedPage = await call("clanek.js", { id: "sched-1", slug: "jutri" });
+  const nonePage = await call("clanek.js", { id: "ni-ga", slug: "x" });
+  check("Osnutek, prihodnja objava in neobstoječ članek: 404 + noindex",
+    [draftPage, schedPage, nonePage].every((r) => r.status === 404 && r.body.includes("noindex") && !r.body.includes("Skrit osnutek")));
+
+  const sm = await call("sitemap.js", {});
+  check("Sitemap vsebuje objavljene članke s kanoničnimi povezavami in lastmod",
+    sm.body.includes("<loc>https://astronomskiutrinek.top/novica/pub-1/webb-ujel-najbolj-oddaljeno-galaksijo</loc>") &&
+    sm.body.includes("<loc>https://astronomskiutrinek.top/novica/pub-2/cudoviti-smarnogorski-zarek</loc>") &&
+    sm.body.includes("<lastmod>") && sm.body.includes("<image:loc>https://astronomskiutrinek.top/assets/seed-comet.jpg</image:loc>"));
+  check("Sitemap ne vsebuje osnutkov in prihodnjih objav", !sm.body.includes("draft-1") && !sm.body.includes("sched-1"));
+  check("Sitemap je veljaven XML", (() => { try { new JSDOM(sm.body, { contentType: "application/xml" }); return true; } catch (e) { return false; } })());
+  const rss = await call("rss.js", {});
+  check("RSS vir je veljaven in vsebuje objavljene članke",
+    (() => { try { new JSDOM(rss.body, { contentType: "application/xml" }); return true; } catch (e) { return false; } })() &&
+    rss.body.includes("<title>Webb ujel najbolj oddaljeno galaksijo</title>") && !rss.body.includes("Skrit osnutek"));
+  const img = await call("slika.js", { id: "pub-1" });
+  check("/slika/{id} vrne sliko iz base64", img.status === 200 && img.headers["content-type"] === "image/png" && Buffer.isBuffer(img.body));
+  const img2 = await call("slika.js", { id: "draft-1" });
+  check("/slika/ osnutka ni dosegljiva", img2.status === 404);
+  global.fetch = realFetch;
+
+  // 24. vercel.json: lepe povezave, stare povezave, funkcije
+  const vc = JSON.parse(fs.readFileSync(path.join(__dirname, "vercel.json"), "utf8"));
+  check("vercel.json preusmeri /novica/, /sitemap.xml, /rss.xml in /slika/ na funkcije",
+    ["/novica/:id/:slug", "/sitemap.xml", "/sitemap-news.xml", "/rss.xml", "/slika/:id"].every((src) => vc.rewrites.some((r) => r.source === src)));
+  check("Stare povezave clanek?id= trajno preusmerijo na /novica/",
+    vc.redirects.some((r) => r.source === "/clanek" && r.permanent && r.destination === "/novica/:id"));
+  check("Funkcije imajo v paketu predlogo članka", /clanek\.html/.test(vc.functions["api/*.js"].includeFiles));
+
+  // 25. Naslovnica: en h1, glavna zgodba je prava povezava
+  const seoHome = boot("index.html", "http://localhost/index.html", { FB: makeFB(), nav: { url: "" } });
+  await tick(300);
+  check("Naslovnica ima natanko en h1", seoHome.document.querySelectorAll("h1").length === 1);
+  check("Glavna zgodba je prava povezava na članek (sledljiva za iskalnike)",
+    /clanek\.html\?id=cloud-1/.test(seoHome.document.getElementById("featuredLink").getAttribute("href")));
+  check("Javne strani imajo RSS povezavo",
+    ["index.html", "novice.html", "clanek.html", "o-strani.html"].every((f) => fs.readFileSync(path.join(__dirname, f), "utf8").includes("application/rss+xml")));
 
   console.log(`\nRezultat: ${pass} opravljenih, ${fail} neuspešnih`);
   process.exit(fail ? 1 : 0);

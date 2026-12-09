@@ -89,9 +89,24 @@ Znane omejitve (zaradi statične strani brez strežnika):
 
 ## SEO
 
-`robots.txt`, `sitemap.xml`, Open Graph/Twitter kartice, `canonical`, JSON-LD
-(`NewsMediaOrganization`, `WebSite`, `NewsArticle`). `admin` in `prijava` sta
-`noindex`. Opis za iskalnike članka je `metaDescription` (sicer povzetek).
+- **Strežniški izris članka**: `/novica/{id}/{opis}` postreže funkcija `api/clanek.js`. V HTML
+  vstavi naslov, opis, kanonično povezavo, Open Graph in Twitter kartico, `NewsArticle` in
+  `BreadcrumbList` JSON-LD ter besedilo članka, zato članek pravilno vidijo Google, Facebook,
+  X in drugi, ki ne zaganjajo JavaScripta. Star ali manjkajoč opis v povezavi preusmeri (301)
+  na pravo povezavo; osnutki in prihodnje objave vrnejo 404 z `noindex`.
+- Stare povezave `clanek.html?id=…` trajno preusmerijo na `/novica/…`.
+- **`/sitemap.xml`** in **`/sitemap-news.xml`** (Google News, zadnjih 48 ur) se sestavita iz
+  baze (`api/sitemap.js`); **`/rss.xml`** je RSS vir (`api/rss.js`).
+- **`/slika/{id}`** postreže naslovno sliko, shranjeno kot base64, kot pravo datoteko (za
+  `og:image` in iskalnike).
+- Naslovnica ima en `h1`, vse zgodbe (tudi glavna) so prave povezave. JSON-LD:
+  `NewsMediaOrganization`, `WebSite`, `CollectionPage`. `admin`, `prijava` in `/api/` so
+  izključeni iz indeksa.
+- Opis za iskalnike je `metaDescription` (sicer povzetek); predogled je v urejevalniku.
+- Lokalno (`npm start`) ostanejo povezave `clanek.html?id=…`, ker strežniških funkcij ni.
+
+V [Google Search Console](https://search.google.com/search-console) dodaj lastnino
+`https://astronomskiutrinek.top` in pošlji `sitemap.xml` ter `sitemap-news.xml`.
 
 ## Razvoj
 
@@ -124,6 +139,7 @@ npm run shell
 - `icons.js`: ikone
 - `firebase.js`, `firebase-config.js`: Firebase
 - `database.rules.json`: pravila baze
+- `api/`, `lib/seo.js`: strežniške funkcije (članek, sitemap, RSS, slike)
 - `css/tokens.css`, `css/base.css`, `css/site.css`, `css/fonts.css`: videz javne strani
 - `assets/brand/`: logotip (`mark.svg`) in faviconi
 - `assets/fonts/`: pisavi Newsreader in Inter

@@ -115,8 +115,38 @@ function navigate(url) {
   window.location.href = url;
 }
 
-function articleUrl(id) {
-  return "clanek.html?id=" + encodeURIComponent(id);
+/* Povezava do članka v naslovu (enako kot slugify v lib/seo.js). */
+function slugify(title) {
+  return String(title || "")
+    .toLowerCase()
+    .replace(/[čć]/g, "c").replace(/š/g, "s").replace(/ž/g, "z").replace(/đ/g, "d")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/, "") || "clanek";
+}
+/* Kanonična pot: /novica/{id}/{opis} (strežnik jo izriše z meta oznakami). */
+function articlePath(a) {
+  return "/novica/" + encodeURIComponent(a.id) + "/" + slugify(a.title);
+}
+/* Lokalno (brez Vercel funkcij) ostane clanek.html?id=…, na spletu lepa pot. */
+function prettyUrls() {
+  const h = window.location.hostname;
+  return window.location.protocol !== "file:" && !!h && !/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/.test(h);
+}
+function articleUrl(idOrArticle) {
+  const a = idOrArticle && typeof idOrArticle === "object"
+    ? idOrArticle
+    : (typeof findArticle === "function" && findArticle(idOrArticle)) || { id: idOrArticle, title: "" };
+  if (prettyUrls() && a.title) return articlePath(a);
+  return "clanek.html?id=" + encodeURIComponent(a.id);
+}
+/* Javni URL slike za meta oznake (base64 slike postreže /slika/{id}). */
+function shareImageUrl(a) {
+  const img = String((a && a.image) || "");
+  if (/^data:image\//i.test(img)) return SITE_URL + "/slika/" + encodeURIComponent(a.id);
+  return absUrl(img || "assets/hero.jpg");
 }
 
 function rememberOpen(article) {
@@ -555,7 +585,7 @@ function cardHtml(a) {
            onerror="this.parentElement.classList.add('no-img'); this.remove();" />`
     : "";
   return `
-    <a class="news-card" data-id="${escapeHtml(a.id)}" href="${articleUrl(a.id)}"
+    <a class="news-card" data-id="${escapeHtml(a.id)}" href="${articleUrl(a)}"
        aria-label="Preberi: ${escapeHtml(a.title)}">
       <div class="card-img ${img ? "" : "no-img"}">${img}</div>
       <div class="card-body">
@@ -667,7 +697,7 @@ function renderSide() {
       ? `<div class="side-thumb"><img src="${escapeHtml(a.image)}" alt="" loading="lazy" style="object-position:${f.x}% ${f.y}%" onerror="this.remove()" /></div>`
       : `<div class="side-thumb card-img no-img"></div>`;
     return `
-      <a class="side-item" data-id="${escapeHtml(a.id)}" href="${articleUrl(a.id)}">
+      <a class="side-item" data-id="${escapeHtml(a.id)}" href="${articleUrl(a)}">
         <div>
           <span class="badge">${escapeHtml(catsOf(a)[0] || "")}</span>
           <h3>${escapeHtml(a.title)}</h3>
@@ -708,7 +738,6 @@ function renderRails() {
 
 function renderFeatured() {
   if (!$("featuredTitle")) return;
-  const card = $("featuredCard");
   const summary = $("featuredSummary");
   if (!featured) {
     if ($("featuredImg")) $("featuredImg").src = "assets/hero.jpg";
@@ -716,13 +745,7 @@ function renderFeatured() {
     if ($("featuredBadge")) $("featuredBadge").textContent = "Novice iz vesolja";
     if (summary) summary.textContent = "Uredniške novice iz vesolja v slovenščini: odkritja, izstrelitve, planeti in nočno nebo.";
     if ($("featuredMeta")) $("featuredMeta").textContent = "Uredništvo Filipa Kneza";
-    if (card) {
-      card.onclick = null;
-      card.onkeydown = null;
-      card.removeAttribute("tabindex");
-      card.removeAttribute("role");
-      card.setAttribute("aria-label", "Astronomski Utrinek");
-    }
+    if ($("featuredLink")) { $("featuredLink").href = "novice.html"; $("featuredLink").onclick = null; }
     return;
   }
   $("featuredImg").src = featured.image || "assets/hero.jpg";
@@ -734,14 +757,12 @@ function renderFeatured() {
   $("featuredMeta").textContent = featured.date
     ? authorOf(featured) + ", " + formatDate(featured.date)
     : authorOf(featured);
-  if (!card) return;
-  card.setAttribute("tabindex", "0");
-  card.setAttribute("role", "link");
-  card.setAttribute("aria-label", "Odpri izbrano novico");
-  card.onclick = () => openArticle(featured.id);
-  card.onkeydown = (e) => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openArticle(featured.id); }
-  };
+  // Prava povezava (iskalniki ji sledijo); klik si zapomni članek za takojšen prikaz.
+  const link = $("featuredLink");
+  if (!link) return;
+  const current = featured;
+  link.href = articleUrl(current);
+  link.onclick = () => rememberOpen(current);
 }
 
 function findArticle(id) {
@@ -757,19 +778,19 @@ function paintArticle(a) {
   applySeo({
     title: a.title + " — Astronomski Utrinek",
     description: String(a.metaDescription || a.summary || a.title).slice(0, 160),
-    path: "/clanek?id=" + encodeURIComponent(a.id),
-    image: a.image || "assets/hero.jpg",
+    path: articlePath(a),
+    image: shareImageUrl(a),
     type: "article",
     jsonLd: {
       "@context": "https://schema.org",
       "@type": "NewsArticle",
       headline: a.title,
       description: a.summary || a.title,
-      image: [absUrl(a.image || "assets/hero.jpg")],
+      image: [shareImageUrl(a)],
       datePublished: a.date,
       author: { "@type": "Person", name: authorOf(a) },
       publisher: orgJsonLd(),
-      mainEntityOfPage: SITE_URL + "/clanek?id=" + encodeURIComponent(a.id),
+      mainEntityOfPage: SITE_URL + articlePath(a),
       inLanguage: "sl"
     }
   });
@@ -813,7 +834,7 @@ function paintReadTime(a) {
 }
 
 function paintShare(a) {
-  const url = SITE_URL + "/clanek?id=" + encodeURIComponent(a.id);
+  const url = SITE_URL + articlePath(a);
   const x = $("shareX");
   if (x) x.href = "https://x.com/intent/tweet?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(a.title || "");
   const fb = $("shareFb");
@@ -904,7 +925,8 @@ function openArticle(id) {
 
 async function renderArticlePage() {
   const params = new URLSearchParams(window.location.search);
-  const id = params.get("id");
+  const fromPath = window.location.pathname.match(/^\/novica\/([^/]+)/);
+  const id = params.get("id") || (fromPath ? decodeURIComponent(fromPath[1]) : null);
   const cached = recalledOpen();
   if (cached && (!id || cached.id === id)) paintArticle(cached);
   pickFeatured();

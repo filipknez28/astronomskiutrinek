@@ -30,6 +30,8 @@
   <link rel="icon" href="/assets/brand/favicon-512.png" sizes="512x512" type="image/png" />
   <link rel="apple-touch-icon" href="/assets/brand/favicon-180.png" />
   <link rel="manifest" href="site.webmanifest" />
+  <link rel="alternate" type="application/rss+xml" title="Astronomski Utrinek" href="https://astronomskiutrinek.top/rss.xml" />
+  <link rel="preconnect" href="https://astronomski-utrinek-2026-default-rtdb.europe-west1.firebasedatabase.app" crossorigin />
   <link rel="preload" href="assets/fonts/Newsreader-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/Inter-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/fonts.css" />
@@ -37,7 +39,7 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/site.css" />
   <script type="application/ld+json">
-  {"@context":"https://schema.org","@type":"NewsMediaOrganization","name":"Astronomski Utrinek","url":"https://astronomskiutrinek.top/","logo":"https://astronomskiutrinek.top/assets/brand/favicon-512.png","founder":{"@type":"Person","name":"Filip Knez"},"inLanguage":"sl"}
+  {"@context":"https://schema.org","@graph":[{"@type":"NewsMediaOrganization","@id":"https://astronomskiutrinek.top/#organizacija","name":"Astronomski Utrinek","url":"https://astronomskiutrinek.top/","logo":{"@type":"ImageObject","url":"https://astronomskiutrinek.top/assets/brand/favicon-512.png","width":512,"height":512},"founder":{"@type":"Person","name":"Filip Knez"},"email":"filip.knez28@gmail.com","inLanguage":"sl"},{"@type":"WebSite","@id":"https://astronomskiutrinek.top/#stran","name":"Astronomski Utrinek","url":"https://astronomskiutrinek.top/","inLanguage":"sl","publisher":{"@id":"https://astronomskiutrinek.top/#organizacija"}}]}
   </script>
 </head>
 <body data-page="home">
@@ -68,13 +70,14 @@
 <!-- /shell:header -->
 
   <main id="novice" class="home">
+    <h1 class="sr-only">Astronomski utrinek: novice iz vesolja v slovenščini</h1>
     <div class="container">
       <section class="lead-grid is-solo" id="top">
-        <article class="lead" id="featuredCard" tabindex="0" role="link" aria-label="Odpri izbrano novico">
+        <article class="lead" id="featuredCard">
           <div class="lead-media"><img id="featuredImg" src="assets/hero.jpg" alt="" fetchpriority="high" /></div>
           <div class="lead-body">
             <span class="kicker" id="featuredBadge">Izbor urednika</span>
-            <h1 id="featuredTitle">Astronomski Utrinek</h1>
+            <h2 class="lead-title"><a class="lead-link" id="featuredLink" href="novice.html"><span id="featuredTitle">Astronomski Utrinek</span></a></h2>
             <p class="lead-summary" id="featuredSummary"></p>
             <p class="meta" id="featuredMeta"></p>
           </div>
