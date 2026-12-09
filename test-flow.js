@@ -6,6 +6,12 @@ const { JSDOM } = require("jsdom");
 const appJs = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
 const authJs = fs.readFileSync(path.join(__dirname, "auth.js"), "utf8");
 const iconsJs = fs.readFileSync(path.join(__dirname, "icons.js"), "utf8");
+const adminJs = fs.readFileSync(path.join(__dirname, "admin.js"), "utf8");
+const editorJs = fs.readFileSync(path.join(__dirname, "editor.js"), "utf8");
+
+const localDay = (d = new Date()) =>
+  d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const TODAY = localDay();
 
 const EDITOR_SESSION = {
   id: "editor-google-1",
@@ -34,6 +40,8 @@ function makeFB() {
     roles: {},
     users: {},
     siteProfile: null,
+    stats: { views: {}, daily: {} },
+    media: {},
     async loadArticles() { return Object.values(this.cloud); },
     async saveArticle(a) { this.cloud[a.id] = { ...a }; },
     async deleteArticle(id) { delete this.cloud[id]; },
@@ -60,7 +68,15 @@ function makeFB() {
     async saveRole(id, obj) { this.roles[id] = { ...obj }; },
     async saveUser(u) { if (u && u.id) this.users[u.id] = { ...u }; },
     async loadSiteProfile() { return this.siteProfile; },
-    async saveSiteProfile(p) { this.siteProfile = { ...p }; }
+    async saveSiteProfile(p) { this.siteProfile = { ...p }; },
+    async hitView(id) {
+      this.stats.views[id] = (this.stats.views[id] || 0) + 1;
+      this.stats.daily[TODAY] = (this.stats.daily[TODAY] || 0) + 1;
+    },
+    async loadStats() { return { views: { ...this.stats.views }, daily: { ...this.stats.daily } }; },
+    async loadMedia() { return Object.values(this.media); },
+    async saveMedia(m) { this.media[m.id] = { ...m }; },
+    async deleteMedia(id) { delete this.media[id]; }
   };
 }
 
@@ -93,7 +109,9 @@ function boot(htmlFile, url, { FB, storage, nav } = {}) {
   }
   window.eval(iconsJs);
   window.eval(authJs);
-  window.eval(appJs);
+  // admin.js deli globalni obseg z app.js (let), zato ju evalviramo skupaj
+  window.eval(editorJs);
+  window.eval(htmlFile === "admin.html" ? appJs + "\n" + adminJs : appJs);
   return window;
 }
 
@@ -103,6 +121,11 @@ const check = (name, cond) => {
   else { fail++; console.log("  ✘", name); }
 };
 const tick = (ms = 50) => new Promise((r) => setTimeout(r, ms));
+
+/* Preklop razdelka v uredništvu (stranski meni). */
+function goTo(win, route) {
+  win.document.querySelector(".side-nav a[data-route=\"" + route + "\"]").click();
+}
 
 /* Obkljukaj kategorije v obrazcu (članek jih lahko ima več). */
 function setFormCats(win, cats) {
@@ -168,16 +191,27 @@ function setFormCats(win, cats) {
   check("Obiskovalec ni urednik",
     home.AUAuth.isEditor({ email: "nekdo@drugo.si" }) === false);
 
-  console.log("▶ Uredništvo (nadzorna plošča)…");
+  console.log("▶ Uredništvo (komandna plošča)…");
 
-  // 3. Admin stran brez seje: prijava z Google, brez kode
+  check("Uredniška koda ni več v app.js (javni obiskovalci je ne prenesejo)",
+    !appJs.includes("function initEditorLogin") && !appJs.includes("function renderUsers") &&
+    !appJs.includes("function openUserDrawer") && adminJs.includes("function initEditorLogin"));
+  const adminHtml = fs.readFileSync(path.join(__dirname, "admin.html"), "utf8");
+  check("admin.html naloži admin.js in nov slog (ne več starega)",
+    adminHtml.includes('src="admin.js"') && adminHtml.includes("css/admin.css") && !adminHtml.includes("admin-legacy"));
+  check("Javne strani ne nalagajo admin.js",
+    ["index.html", "clanek.html", "novice.html", "o-strani.html", "prijava.html"]
+      .every((f) => !fs.readFileSync(path.join(__dirname, f), "utf8").includes("admin.js")));
+
+  // 3. Uredništvo brez seje: prijava z Google, brez kode
   const adminWin = boot("admin.html", "http://localhost/admin.html", { FB, nav: { url: "" } });
   await tick(80);
   check("Na skrbniški strani je prijava z Google",
-    !!adminWin.document.getElementById("googleLoginBtn"));
+    !!adminWin.document.getElementById("googleLoginBtn") &&
+    !adminWin.document.getElementById("loginModal").classList.contains("hidden"));
   check("Vnos za skrbniško kodo je odstranjen",
     !adminWin.document.getElementById("adminCode") && !adminWin.document.getElementById("submitCode"));
-  check("Skrbniški meni je pred prijavo skrit", adminWin.document.getElementById("adminPanel").classList.contains("hidden"));
+  check("Uredništvo je pred prijavo skrito", adminWin.document.getElementById("adminPanel").classList.contains("hidden"));
 
   const readerAdmin = boot("admin.html", "http://localhost/admin.html", {
     FB,
@@ -187,50 +221,71 @@ function setFormCats(win, cats) {
     nav: { url: "" }
   });
   await tick(80);
-  check("Google prijava bralca ne odpre uredniškega portala",
+  check("Google prijava bralca ne odpre uredništva",
     readerAdmin.document.getElementById("adminPanel").classList.contains("hidden") &&
-    !readerAdmin.document.body.classList.contains("portal-open"));
+    !readerAdmin.document.body.classList.contains("is-signed-in"));
 
-  // 4. Prijavljen urednik (Google seja) → meni se odpre sam
+  // 4. Prijavljen urednik (Google seja) → uredništvo se odpre samo
   const ownerAdmin = boot("admin.html", "http://localhost/admin.html", {
     FB,
     storage: { local: { "astronomski-utrinek-user": JSON.stringify(EDITOR_SESSION) } },
     nav: { url: "" }
   });
   await tick(120);
-  check("Urednikova Google seja samodejno odpre nadzorno ploščo",
-    !ownerAdmin.document.getElementById("adminPanel").classList.contains("hidden"));
-  check("Google prijava odpre celozaslonski portal in zaklene drsenje ozadja",
-    ownerAdmin.document.body.classList.contains("portal-open") &&
-    ownerAdmin.document.querySelectorAll("#adminPanel .portal-panel").length === 5);
+  const od = ownerAdmin.document;
+  check("Urednikova Google seja samodejno odpre uredništvo",
+    !od.getElementById("adminPanel").classList.contains("hidden") &&
+    od.getElementById("loginModal").classList.contains("hidden") &&
+    od.body.classList.contains("is-signed-in"));
+  check("Stranski meni ima osem razdelkov in gumb Nov članek",
+    od.querySelectorAll(".side-nav a[data-route]").length === 8 && !!od.querySelector(".side-new"));
+  check("Privzeti razdelek je Pregled",
+    od.querySelector('.view[data-view="pregled"]').classList.contains("is-active") &&
+    od.getElementById("viewTitle").textContent === "Pregled");
   check("Uredniški profil kaže Filipa Kneza",
-    ownerAdmin.document.getElementById("profileName").textContent.includes("Filip Knez"));
+    od.getElementById("profileName").textContent.includes("Filip Knez"));
   check("Prikazan je urednikov e-naslov",
-    ownerAdmin.document.getElementById("ownerEmail").textContent === "filip.knez28@gmail.com");
-  check("Urejevalnik ima orodja za slike in povezave",
-    !!ownerAdmin.document.getElementById("editorToolbar") &&
-    !!ownerAdmin.document.querySelector("[data-cmd='link']") &&
-    !!ownerAdmin.document.querySelector("[data-cmd='image-file']"));
+    od.getElementById("ownerEmail").textContent === "filip.knez28@gmail.com");
+  check("Urejevalnik ima orodja za mednaslove, slike in povezave",
+    !!od.getElementById("editorToolbar") &&
+    !!od.querySelector("[data-cmd='link']") &&
+    !!od.querySelector("[data-cmd='image-file']") &&
+    !!od.querySelector("[data-cmd='image-library']") &&
+    !!od.querySelector("[data-value='H2']"));
 
-  // 5. Nova novica: shrani in objavi takoj
-  ownerAdmin.document.getElementById("fTitle").value = "Testna novica iz admina";
+  // 5. Nov članek: objavi takoj
+  od.querySelector(".side-new").click();
+  check("Gumb Nov članek odpre prazen urejevalnik",
+    od.querySelector('.view[data-view="uredi"]').classList.contains("is-active") &&
+    od.getElementById("fTitle").value === "" && ownerAdmin.location.hash === "#/nov" &&
+    od.getElementById("publishBtn").textContent === "Objavi");
+  od.getElementById("fTitle").value = "Testna novica iz admina";
   setFormCats(ownerAdmin, ["Vesolje"]);
-  ownerAdmin.document.getElementById("fSummary").value = "To je povzetek testne novice.";
-  ownerAdmin.document.getElementById("fContent").value = "Prvi odstavek.\n\nDrugi odstavek.";
-  ownerAdmin.document.getElementById("articleForm").dispatchEvent(new ownerAdmin.MouseEvent("submit", { bubbles: true, cancelable: true }));
+  od.getElementById("articleForm").dispatchEvent(new ownerAdmin.MouseEvent("submit", { bubbles: true, cancelable: true }));
+  await tick(30);
+  check("Objava brez povzetka ni mogoča (vidno opozorilo)",
+    !od.getElementById("formError").classList.contains("hidden") &&
+    !JSON.parse(ownerAdmin.localStorage.getItem("astronomski-utrinek-articles-v1") || "[]").some((a) => a.title === "Testna novica iz admina"));
+  od.getElementById("fSummary").value = "To je povzetek testne novice.";
+  od.getElementById("richEditor").innerHTML = "<p>Prvi odstavek.</p><p>Drugi odstavek.</p>";
+  od.getElementById("articleForm").dispatchEvent(new ownerAdmin.MouseEvent("submit", { bubbles: true, cancelable: true }));
   await tick(60);
   const storageAfterCreate = dumpStorage(ownerAdmin);
   const created = JSON.parse(storageAfterCreate.local["astronomski-utrinek-articles-v1"])
     .find((a) => a.title === "Testna novica iz admina");
   check("Članek je shranjen v localStorage", JSON.parse(storageAfterCreate.local["astronomski-utrinek-articles-v1"]).length === 2);
   check("Nova novica je takoj objavljena (status published)", created && created.status === "published");
-  check("Nova novica dobi današnji datum", created && created.date === new Date().toISOString().slice(0, 10));
+  check("Nova novica dobi današnji datum", created && created.date === TODAY);
   check("Članek se zapiše tudi v Firebase oblak",
     Object.keys(FB.cloud).length === 2 &&
     Object.values(FB.cloud).some((a) => a.title === "Testna novica iz admina"));
-  check("Status oblaka: povezano", ownerAdmin.document.getElementById("cloudStatus").textContent.includes("povezano"));
-  check("Objavljeni članek je v meniju nadzorne plošče",
-    ownerAdmin.document.getElementById("adminList").textContent.includes("Testna novica iz admina"));
+  check("Status oblaka: povezano", od.getElementById("cloudStatus").textContent.includes("povezano"));
+  check("Po objavi urejevalnik ostane odprt na tem članku (gumb Posodobi)",
+    ownerAdmin.location.hash === "#/uredi/" + encodeURIComponent(created.id) &&
+    od.getElementById("publishBtn").textContent === "Posodobi");
+  goTo(ownerAdmin, "clanki");
+  check("Objavljeni članek je na seznamu člankov",
+    od.getElementById("adminList").textContent.includes("Testna novica iz admina"));
 
   const homeAfterCreate = boot("index.html", "http://localhost/index.html", { FB, storage: storageAfterCreate, nav: { url: "" } });
   await tick(400);
@@ -245,9 +300,11 @@ function setFormCats(win, cats) {
   homeAfterCreate.__navigate = (u) => { articleNav.url = u; };
   firstCard.click();
   check("Klik na kartico odpre stran članka", /clanek\.html\?id=/.test(articleNav.url));
+  const readerStorage = dumpStorage(homeAfterCreate);
+  delete readerStorage.local["astronomski-utrinek-user"];
   const artWin = boot("clanek.html", "http://localhost/" + articleNav.url, {
     FB,
-    storage: dumpStorage(homeAfterCreate),
+    storage: readerStorage,
     nav: { url: "" }
   });
   await tick(400);
@@ -255,6 +312,18 @@ function setFormCats(win, cats) {
   check("Odstavki so izpisani", artWin.document.querySelectorAll("#articleModalContent p").length === 2);
   check("Na članku je vidna kategorija (ne več značka 'Uredniška')",
     artWin.document.getElementById("articleModalBadge").textContent.trim() === "Vesolje");
+  check("Ogled članka se prešteje (stats/views in stats/daily)",
+    FB.stats.views[created.id] === 1 && FB.stats.daily[TODAY] >= 1);
+  const artAgain = boot("clanek.html", "http://localhost/" + articleNav.url, {
+    FB, storage: dumpStorage(artWin), nav: { url: "" }
+  });
+  await tick(300);
+  check("Ponoven ogled v istem obisku se ne šteje dvakrat", FB.stats.views[created.id] === 1 && !!artAgain);
+  const editorView = boot("clanek.html", "http://localhost/" + articleNav.url, {
+    FB, storage: { local: { "astronomski-utrinek-user": JSON.stringify(EDITOR_SESSION) } }, nav: { url: "" }
+  });
+  await tick(300);
+  check("Urednikovi ogledi se ne štejejo", FB.stats.views[created.id] === 1 && !!editorView);
 
   // 6b. Komentarji: prijava, objava, odgovor, urejanje lastnega komentarja
   await artWin.AUAuth.register({ name: "Zvezda", email: "zvezda@test.si", password: "geslo123" });
@@ -267,7 +336,6 @@ function setFormCats(win, cats) {
   check("Komentar se prikaže v seznamu",
     artWin.document.getElementById("commentList").textContent.includes("Prvi komentar Zvezde"));
 
-  // 6b-2: komentar s priloženo sliko in povezavo
   check("Pod člankom je gumb za sliko ali povezavo", !!artWin.document.getElementById("toggleExtras"));
   artWin.document.getElementById("toggleExtras").click();
   check("Polji za sliko in povezavo se odpreta",
@@ -281,23 +349,29 @@ function setFormCats(win, cats) {
     !!artWin.document.querySelector("#commentList .comment-media img"));
   check("Komentar prikaže priloženo povezavo",
     !!artWin.document.querySelector("#commentList .comment-media .c-link"));
-  const zvezdinComment = artWin.document.querySelector(".comment[data-cid]");
-  const cid = zvezdinComment.dataset.cid;
 
-  // 7. Popravek objavljene novice: datum in komentarji ostanejo, gumb je 'Popravi'
+  // 7. Popravek objavljene novice: datum in komentarji ostanejo
   const editAdmin = boot("admin.html", "http://localhost/admin.html", {
     FB,
     storage: { local: dumpStorage(artWin).local, session: { "astronomski-utrinek-admin": "1" } },
     nav: { url: "" }
   });
   await tick(120);
+  goTo(editAdmin, "clanki");
   editAdmin.document.querySelector(".admin-list-item").click();
-  check("Klik na članek ga naloži v obrazec", editAdmin.document.getElementById("fTitle").value === "Testna novica iz admina");
-  check("Pri urejanju se gumb preimenuje v 'Popravi'",
-    editAdmin.document.getElementById("publishBtn").textContent === "Popravi");
-  check("Možnost osnutka/načrtovanja je odstranjena iz obrazca",
-    !editAdmin.document.getElementById("fStatus") && !editAdmin.document.getElementById("saveDraftBtn"));
+  check("Klik na članek ga odpre v urejevalniku", editAdmin.document.getElementById("fTitle").value === "Testna novica iz admina" &&
+    editAdmin.document.querySelector('.view[data-view="uredi"]').classList.contains("is-active"));
+  check("Pri objavljenem članku je glavni gumb 'Posodobi'",
+    editAdmin.document.getElementById("publishBtn").textContent === "Posodobi");
+  check("Urejevalnik ponuja objavo takoj, načrtovanje in osnutek",
+    editAdmin.document.querySelectorAll("input[name='fStatus']").length === 3 &&
+    !!editAdmin.document.getElementById("fPublishAt") && !!editAdmin.document.getElementById("saveDraftBtn"));
+  check("Besedilo članka je naloženo v urejevalnik",
+    editAdmin.document.getElementById("richEditor").textContent.includes("Drugi odstavek"));
   editAdmin.document.getElementById("fTitle").value = "Urejena testna novica";
+  editAdmin.document.getElementById("fTitle").dispatchEvent(new editAdmin.Event("input", { bubbles: true }));
+  check("Neshranjena sprememba je vidno označena",
+    editAdmin.document.getElementById("saveState").classList.contains("is-dirty"));
   editAdmin.document.getElementById("articleForm").dispatchEvent(new editAdmin.MouseEvent("submit", { bubbles: true, cancelable: true }));
   await tick(60);
   const storageAfterEdit = dumpStorage(editAdmin);
@@ -306,6 +380,8 @@ function setFormCats(win, cats) {
   check("Popravek ohrani izvirni datum objave", edited && edited.date === created.date);
   check("Popravek je označen (editedAt)", edited && !!edited.editedAt);
   check("Urejen naslov je v oblaku", Object.values(FB.cloud).some((a) => a.id === created.id && a.title === "Urejena testna novica"));
+  check("Po shranjevanju ni več oznake neshranjenih sprememb",
+    !editAdmin.document.getElementById("saveState").classList.contains("is-dirty"));
 
   const artAfterEdit = boot("clanek.html", "http://localhost/clanek.html?id=" + encodeURIComponent(created.id), {
     FB,
@@ -316,25 +392,98 @@ function setFormCats(win, cats) {
   check("Komentarji preživijo popravek (isti članek)",
     artAfterEdit.document.getElementById("commentList").textContent.includes("Prvi komentar Zvezde"));
 
-  // 8. Osnutek (star podatek) ni ne v meniju ne javno
+  // 8. Osnutki in načrtovane objave
   const draftStorage = dumpStorage(editAdmin);
   const withDraft = JSON.parse(draftStorage.local["astronomski-utrinek-articles-v1"]);
   withDraft.push({
     id: "draft-1", title: "Skrit osnutek", summary: "Osnutek.", content: "Vsebina osnutka.",
-    category: "Vesolje", date: new Date().toISOString().slice(0, 10), own: true, status: "draft"
+    category: "Vesolje", date: TODAY, own: true, status: "draft"
+  });
+  withDraft.push({
+    id: "sched-past", title: "Načrtovana in že izšla", summary: "Že izšla.", content: "Vsebina.",
+    category: "Planeti", date: "2026-01-01", own: true, status: "scheduled", publishAt: new Date(Date.now() - 3600000).toISOString()
   });
   draftStorage.local["astronomski-utrinek-articles-v1"] = JSON.stringify(withDraft);
   const draftAdmin = boot("admin.html", "http://localhost/admin.html", {
     FB, storage: { local: draftStorage.local, session: { "astronomski-utrinek-admin": "1" } }, nav: { url: "" }
   });
   await tick(120);
-  check("Osnutek ni v meniju nadzorne plošče (samo objavljeno)",
-    !draftAdmin.document.getElementById("adminList").textContent.includes("Skrit osnutek") &&
-    draftAdmin.document.getElementById("adminList").textContent.includes("Urejena testna novica"));
-  const homeWithDraft = boot("index.html", "http://localhost/index.html", { FB, storage: draftStorage, nav: { url: "" } });
+  const dd = draftAdmin.document;
+  goTo(draftAdmin, "clanki");
+  check("Seznam člankov prikaže tudi osnutke",
+    dd.getElementById("adminList").textContent.includes("Skrit osnutek") &&
+    dd.getElementById("adminList").textContent.includes("Osnutek"));
+  dd.querySelector('#articleTabs [data-afilter="draft"]').click();
+  check("Zavihek Osnutki pokaže samo osnutke",
+    dd.getElementById("adminList").textContent.includes("Skrit osnutek") &&
+    !dd.getElementById("adminList").textContent.includes("Urejena testna novica"));
+  dd.querySelector('#articleTabs [data-afilter="published"]').click();
+  check("Zavihek Objavljeni vključuje tudi načrtovane, ki so že izšle",
+    dd.getElementById("adminList").textContent.includes("Načrtovana in že izšla") &&
+    !dd.getElementById("adminList").textContent.includes("Skrit osnutek"));
+  dd.querySelector('#articleTabs [data-afilter="all"]').click();
+  const search = dd.getElementById("articleSearch");
+  search.value = "osnutek";
+  search.dispatchEvent(new draftAdmin.Event("input", { bubbles: true }));
+  check("Iskanje po naslovu filtrira seznam",
+    dd.querySelectorAll("#adminList .admin-list-item").length === 1);
+  search.value = "";
+  search.dispatchEvent(new draftAdmin.Event("input", { bubbles: true }));
+
+  // nov načrtovan članek
+  dd.querySelector(".side-new").click();
+  dd.getElementById("fTitle").value = "Članek za jutri";
+  dd.getElementById("fSummary").value = "Izide jutri.";
+  dd.getElementById("richEditor").innerHTML = "<p>Besedilo za jutri.</p>";
+  const schedRadio = dd.querySelector("input[name='fStatus'][value='scheduled']");
+  schedRadio.checked = true;
+  schedRadio.dispatchEvent(new draftAdmin.Event("change", { bubbles: true }));
+  check("Izbira Načrtuj pokaže datum in predlaga jutri",
+    !dd.getElementById("schedWrap").classList.contains("hidden") && !!dd.getElementById("fPublishAt").value &&
+    dd.getElementById("publishBtn").textContent === "Načrtuj objavo");
+  dd.getElementById("articleForm").dispatchEvent(new draftAdmin.MouseEvent("submit", { bubbles: true, cancelable: true }));
+  await tick(60);
+  const sched = Object.values(FB.cloud).find((a) => a.title === "Članek za jutri");
+  check("Načrtovan članek se shrani s statusom in časom objave",
+    sched && sched.status === "scheduled" && Date.parse(sched.publishAt) > Date.now());
+
+  // osnutek z gumbom
+  dd.querySelector(".side-new").click();
+  dd.getElementById("fTitle").value = "Še nedokončan osnutek";
+  dd.getElementById("saveDraftBtn").click();
+  await tick(60);
+  const draftSaved = Object.values(FB.cloud).find((a) => a.title === "Še nedokončan osnutek");
+  check("Shrani osnutek shrani tudi brez povzetka in besedila (status draft)",
+    draftSaved && draftSaved.status === "draft");
+
+  const homeWithDraft = boot("index.html", "http://localhost/index.html", { FB, storage: dumpStorage(draftAdmin), nav: { url: "" } });
   await tick(400);
-  check("Osnutek ni viden na javni strani",
-    !homeWithDraft.document.getElementById("feed").textContent.includes("Skrit osnutek"));
+  const publicFeed = homeWithDraft.document.getElementById("feed").textContent;
+  check("Osnutek ni viden na javni strani", !publicFeed.includes("Skrit osnutek") && !publicFeed.includes("Še nedokončan osnutek"));
+  check("Načrtovan članek pred časom objave ni viden", !publicFeed.includes("Članek za jutri"));
+  check("Načrtovan članek je viden, ko čas objave mine", publicFeed.includes("Načrtovana in že izšla"));
+  const draftDirect = boot("clanek.html", "http://localhost/clanek.html?id=draft-1", {
+    FB, storage: { local: { "astronomski-utrinek-articles-v1": JSON.stringify(withDraft) } }, nav: { url: "" }
+  });
+  await tick(300);
+  check("Osnutek ni dosegljiv niti z neposredno povezavo",
+    draftDirect.document.getElementById("articleModalTitle").textContent === "Članka ni mogoče najti");
+
+  // samodejna lokalna kopija in obnova
+  dd.querySelector(".side-new").click();
+  dd.getElementById("fTitle").value = "Napol napisano";
+  dd.getElementById("fTitle").dispatchEvent(new draftAdmin.Event("input", { bubbles: true }));
+  await tick(800);
+  const auto = JSON.parse(draftAdmin.localStorage.getItem("astronomski-utrinek-autosave-v1") || "null");
+  check("Urejevalnik sproti hrani lokalno kopijo", auto && auto.key === "new" && auto.data.title === "Napol napisano");
+  const restoreWin = boot("admin.html", "http://localhost/admin.html#/nov", {
+    FB, storage: { local: dumpStorage(draftAdmin).local, session: { "astronomski-utrinek-admin": "1" } }, nav: { url: "" }
+  });
+  await tick(150);
+  check("Ob ponovnem odprtju ponudi obnovo neshranjene različice",
+    !restoreWin.document.getElementById("restoreBar").classList.contains("hidden"));
+  restoreWin.document.getElementById("restoreYes").click();
+  check("Obnova vrne naslov v obrazec", restoreWin.document.getElementById("fTitle").value === "Napol napisano");
 
   // 9. Vloge in bani: lastnik upravlja uporabnike
   const uid = artWin.AUAuth.current().id;
@@ -348,11 +497,21 @@ function setFormCats(win, cats) {
     nav: { url: "" }
   });
   await tick(120);
-  check("Lastnik vidi seznam uporabnikov",
-    roleAdmin.document.getElementById("usersList").textContent.includes("Zvezda"));
-  const openDrawer = (uid) => {
-    roleAdmin.document.querySelector('.user-card[data-uid="' + uid + '"]').click();
-    return roleAdmin.document.getElementById("userDrawer");
+  const rd = roleAdmin.document;
+  check("Pregled prikaže pet številk",
+    rd.querySelectorAll("#statGrid .figure").length === 5);
+  check("Pregled prikaže komentarje, ki čakajo odgovor",
+    rd.getElementById("dashComments").textContent.includes("Zvezda"));
+  check("Pregled prikaže osnutke na mizi",
+    rd.getElementById("dashDrafts").textContent.includes("Skrit osnutek"));
+  check("Meni opozori na komentarje brez odgovora",
+    Number(rd.getElementById("navCountComments").textContent) >= 1);
+
+  goTo(roleAdmin, "uporabniki");
+  check("Lastnik vidi seznam uporabnikov", rd.getElementById("usersList").textContent.includes("Zvezda"));
+  const openDrawer = (id) => {
+    rd.querySelector('.user-card[data-uid="' + id + '"]').click();
+    return rd.getElementById("userDrawer");
   };
   let drawer = openDrawer(uid);
   check("Klik na uporabnika odpre predal s profilom",
@@ -361,14 +520,13 @@ function setFormCats(win, cats) {
   await tick(30);
   check("Lastnik poviša Zvezdo v moderatorja",
     FB.roles[uid] && FB.roles[uid].role === "moderator" &&
-    roleAdmin.document.getElementById("usersList").textContent.includes("Moderator"));
+    rd.getElementById("usersList").textContent.includes("Moderator"));
   drawer = openDrawer(uid);
   drawer.querySelector('[data-action="ban-7"]').click();
   await tick(30);
   check("Lastnik začasno banira Zvezdo",
     FB.roles[uid] && FB.roles[uid].bannedUntil > Date.now() &&
-    roleAdmin.document.getElementById("usersList").textContent.includes("Banan"));
-  // banan uporabnik (še z veljavno prijavo) ne more več komentirati
+    rd.getElementById("usersList").textContent.includes("Banan"));
   const bannedArt = boot("clanek.html", "http://localhost/" + articleNav.url, {
     FB,
     storage: dumpStorage(artWin),
@@ -387,72 +545,63 @@ function setFormCats(win, cats) {
   await tick(30);
   check("Lastnik poviša Zvezdo v admina",
     FB.roles[uid] && FB.roles[uid].role === "admin" &&
-    roleAdmin.document.getElementById("usersList").textContent.includes("Admin"));
+    rd.getElementById("usersList").textContent.includes("Admin"));
 
-
-  // ===== Skrbniški portal: overlay, zavihki, uradni odgovori, uporabniki =====
-  const panel = roleAdmin.document.getElementById("adminPanel");
-  check("Skrbniški portal je celozaslonski overlay",
-    panel.classList.contains("portal") && !panel.classList.contains("hidden"));
-  check("Portal ima stransko navigacijo s petimi zavihki",
-    roleAdmin.document.querySelectorAll(".portal-nav-btn").length === 5);
-  check("Pregled prikaže statistične kartice",
-    roleAdmin.document.querySelectorAll("#statGrid .stat-card").length === 4);
-  check("Pregled prikaže zadnje komentarje",
-    roleAdmin.document.getElementById("dashComments").textContent.includes("Zvezda"));
-
-  const goTab = (t) => roleAdmin.document.querySelector('.portal-nav-btn[data-tab="' + t + '"]').click();
-  goTab("articles");
-  check("Zavihek Novice vsebuje urejevalnik člankov",
-    roleAdmin.document.querySelector('.portal-panel[data-panel="articles"]').classList.contains("is-active") &&
-    !!roleAdmin.document.getElementById("articleForm"));
-
-  goTab("comments");
+  // ===== Komentarji, uradni odgovori, predal, nastavitve =====
+  goTo(roleAdmin, "komentarji");
   await tick(30);
-  check("Zavihek Komentarji prikaže niti bralcev",
-    roleAdmin.document.querySelectorAll("#adminComments .thread").length >= 1);
+  check("Razdelek Komentarji prikaže niti bralcev",
+    rd.querySelectorAll("#adminComments .thread").length >= 1);
   check("Nit prikaže sliko in povezavo iz komentarja",
-    !!roleAdmin.document.querySelector("#adminComments .c-media img") &&
-    !!roleAdmin.document.querySelector("#adminComments .c-media .c-link"));
-  const replyForm = roleAdmin.document.querySelector("#adminComments .c-reply-form");
+    !!rd.querySelector("#adminComments .c-media img") &&
+    !!rd.querySelector("#adminComments .c-media .c-link"));
+  rd.querySelector('#commentFilter [data-cfilter="unanswered"]').click();
+  const waitingBefore = rd.querySelectorAll("#adminComments .thread").length;
+  check("Filter Brez odgovora pokaže čakajoče komentarje", waitingBefore >= 1);
+  const replyForm = rd.querySelector("#adminComments .c-reply-form");
   replyForm.querySelector("input").value = "Hvala za posnetek, Zvezda!";
   replyForm.dispatchEvent(new roleAdmin.MouseEvent("submit", { bubbles: true, cancelable: true }));
   await tick(80);
+  check("Odgovorjena nit izgine iz filtra Brez odgovora",
+    rd.querySelectorAll("#adminComments .thread").length === waitingBefore - 1);
+  rd.querySelector('#commentFilter [data-cfilter="all"]').click();
   check("Uradni odgovor se pojavi v niti",
-    roleAdmin.document.getElementById("adminComments").textContent.includes("Hvala za posnetek"));
+    rd.getElementById("adminComments").textContent.includes("Hvala za posnetek"));
   check("Uradni odgovor ima značko uredništva",
-    !!roleAdmin.document.querySelector("#adminComments .badge-official"));
+    !!rd.querySelector("#adminComments .badge-official"));
   const officialSaved = Object.values(FB.comments)
     .flatMap((list) => Object.values(list))
     .find((c) => c.text === "Hvala za posnetek, Zvezda!");
   check("Uradni odgovor se shrani v oblak z oznako official",
     !!officialSaved && officialSaved.official === true && officialSaved.name === "Filip Knez");
 
-  goTab("users");
+  goTo(roleAdmin, "uporabniki");
   await tick(30);
-  const card = roleAdmin.document.querySelector("#usersList .user-card");
-  check("Uporabniki so prikazani kot kartice", !!card && card.textContent.includes("Zvezda"));
-  check("Kartica šteje komentarje, slike in povezave",
+  const card = rd.querySelector("#usersList .user-card");
+  check("Uporabniki so prikazani kot vrstice", !!card && card.textContent.includes("Zvezda"));
+  check("Vrstica šteje komentarje, slike in povezave",
     card.querySelectorAll(".u-chip").length >= 3);
   const drawer2 = openDrawer(uid);
   check("Predal prikaže galerijo slik in povezave",
-    !!roleAdmin.document.querySelector("#userDrawer .drawer-gallery img") &&
-    !!roleAdmin.document.querySelector("#userDrawer .drawer-links .c-link"));
+    !!rd.querySelector("#userDrawer .drawer-gallery img") &&
+    !!rd.querySelector("#userDrawer .drawer-links .c-link"));
   check("Predal prikaže komentarje uporabnika",
     drawer2.textContent.includes("Moj posnetek kometa"));
-  roleAdmin.document.getElementById("drawerClose").click();
-  check("Predal se zapre", roleAdmin.document.getElementById("userDrawer").classList.contains("hidden"));
+  rd.getElementById("drawerClose").click();
+  check("Predal se zapre", rd.getElementById("userDrawer").classList.contains("hidden"));
 
-  goTab("profile");
-  await tick(30);
-  check("Moj profil ima značko uradnega profila",
-    !!roleAdmin.document.querySelector('.portal-panel[data-panel="profile"] .verified-chip'));
-  check("Moj profil našteje uradne odgovore",
-    roleAdmin.document.getElementById("profileReplies").textContent.includes("Hvala za posnetek"));
-  check("Moj profil vsebuje razdelek skupnosti",
-    roleAdmin.document.getElementById("profileUsers").textContent.includes("Zvezda"));
+  goTo(roleAdmin, "statistika");
+  check("Statistika prikaže graf ogledov in najbolj brane članke",
+    !!rd.querySelector("#statChart svg .bar") &&
+    rd.getElementById("statTop").textContent.includes("Urejena testna novica"));
 
-  // uradni odgovor je viden tudi bralcem pod člankom
+  goTo(roleAdmin, "nastavitve");
+  check("Nastavitve prikažejo urednikov podpis", rd.getElementById("setName").value === "Filip Knez");
+  rd.getElementById("setRole").value = "Glavni urednik";
+  rd.getElementById("profileForm").dispatchEvent(new roleAdmin.MouseEvent("submit", { bubbles: true, cancelable: true }));
+  await tick(60);
+  check("Sprememba podpisa se shrani v oblak", FB.siteProfile && FB.siteProfile.role === "Glavni urednik");
+
   const readerWin = boot("clanek.html", "http://localhost/" + articleNav.url, {
     FB, storage: { local: {}, session: {} }, nav: { url: "" }
   });
@@ -462,36 +611,48 @@ function setFormCats(win, cats) {
   check("Uradni odgovor je posebej označen pri članku",
     !!readerWin.document.querySelector("#commentList .comment.is-official"));
 
-  // 10. Odjava s skrbniške strani vrne na prijavo z Google
-  roleAdmin.document.getElementById("adminLogout").click();
+  // Hitri skoki (Ctrl+K)
+  roleAdmin.document.dispatchEvent(new roleAdmin.KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+  check("Ctrl+K odpre hitre skoke", !rd.getElementById("palette").classList.contains("hidden"));
+  const pin = rd.getElementById("paletteInput");
+  pin.value = "urejena";
+  pin.dispatchEvent(new roleAdmin.Event("input", { bubbles: true }));
+  pin.dispatchEvent(new roleAdmin.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  check("Iskanje v hitrih skokih odpre članek v urejevalniku",
+    rd.getElementById("fTitle").value === "Urejena testna novica" && rd.getElementById("palette").classList.contains("hidden"));
+
+  // 10. Odjava
+  rd.getElementById("adminLogout").click();
   await tick(30);
   check("Po odjavi je spet prijava z Google",
-    !roleAdmin.document.getElementById("loginModal").classList.contains("hidden") &&
-    roleAdmin.document.getElementById("adminPanel").classList.contains("hidden"));
-
-  check("Odjava odstrani tudi zaklep drsenja portala",
-    !roleAdmin.document.body.classList.contains("portal-open"));
-  ownerAdmin.document.getElementById("adminLogout").click();
+    !rd.getElementById("loginModal").classList.contains("hidden") &&
+    rd.getElementById("adminPanel").classList.contains("hidden") &&
+    !rd.body.classList.contains("is-signed-in"));
+  od.getElementById("adminLogout").click();
   await tick(30);
-  check("Odjava urednika odstrani Google sejo in skrije portal",
+  check("Odjava urednika odstrani Google sejo in skrije uredništvo",
     !ownerAdmin.AUAuth.current() &&
-    ownerAdmin.document.getElementById("adminPanel").classList.contains("hidden") &&
-    !ownerAdmin.document.body.classList.contains("portal-open"));
+    od.getElementById("adminPanel").classList.contains("hidden"));
 
   // 11. Brisanje članka
+  goTo(editAdmin, "clanki");
   editAdmin.document.querySelector(".admin-item-delete").click();
   await tick(60);
   const storageAfterDelete = dumpStorage(editAdmin);
   check("Brisanje odstrani članek iz localStorage",
     !JSON.parse(storageAfterDelete.local["astronomski-utrinek-articles-v1"]).some((a) => a.id === created.id));
   check("Brisanje odstrani članek tudi iz Firebase oblaka",
-    Object.keys(FB.cloud).length === 1 &&
     !Object.values(FB.cloud).some((a) => a.title === "Urejena testna novica"));
-  check("Admin lista še vedno prikazuje preostali članek iz oblaka", editAdmin.document.getElementById("adminListEmpty").classList.contains("hidden"));
+  check("Seznam še vedno prikazuje preostali članek iz oblaka",
+    editAdmin.document.getElementById("adminListEmpty").classList.contains("hidden") &&
+    editAdmin.document.getElementById("adminList").textContent.includes("Novica iz oblaka"));
   check("Brisanje članka pobriše tudi njegove komentarje iz oblaka",
     !FB.comments[created.id] || Object.keys(FB.comments[created.id]).length === 0);
   check("Komentarji izbrisanega članka izginejo tudi iz brskalnika",
     !JSON.parse(storageAfterDelete.local["astronomski-utrinek-comments-v1"] || "{}")[created.id]);
+  ["sched-past", "draft-1"].forEach((id) => { delete FB.cloud[id]; });
+  Object.values(FB.cloud).filter((a) => a.title === "Članek za jutri" || a.title === "Še nedokončan osnutek")
+    .forEach((a) => { delete FB.cloud[a.id]; });
 
   // 8b. Gumb za čiščenje ostankov starih (že izbrisanih) člankov
   FB.comments["stara-novica"] = {
@@ -501,10 +662,10 @@ function setFormCats(win, cats) {
     FB, storage: { local: {}, session: { "astronomski-utrinek-admin": "1" } }, nav: { url: "" }
   });
   await tick(200);
-  purgeWin.document.querySelector('.portal-nav-btn[data-tab="comments"]').click();
+  goTo(purgeWin, "komentarji");
   await tick(50);
   const purgeBtn = purgeWin.document.getElementById("purgeOrphans");
-  check("Portal opozori na komentarje izbrisanih novic",
+  check("Uredništvo opozori na komentarje izbrisanih novic",
     purgeBtn && !purgeBtn.classList.contains("hidden") && purgeBtn.textContent.includes("(1)"));
   purgeBtn.click();
   await tick(150);
@@ -513,13 +674,13 @@ function setFormCats(win, cats) {
   // 12. Iskanje in filter (na končnem stanju: ostane samo novica iz oblaka)
   const homeFinal = boot("index.html", "http://localhost/index.html", { FB, storage: storageAfterDelete, nav: { url: "" } });
   await tick(400);
-  const search = homeFinal.document.getElementById("searchInput");
-  search.value = "oblaka";
-  search.dispatchEvent(new homeFinal.MouseEvent("input", { bubbles: true }));
+  const searchHome = homeFinal.document.getElementById("searchInput");
+  searchHome.value = "oblaka";
+  searchHome.dispatchEvent(new homeFinal.MouseEvent("input", { bubbles: true }));
   await tick(300);
   check("Iskanje 'oblaka' vrne 1 novico", homeFinal.document.querySelectorAll("#feed .news-card").length === 1);
-  search.value = "";
-  search.dispatchEvent(new homeFinal.MouseEvent("input", { bubbles: true }));
+  searchHome.value = "";
+  searchHome.dispatchEvent(new homeFinal.MouseEvent("input", { bubbles: true }));
   await tick(300);
   const chipVesolje = [...homeFinal.document.querySelectorAll(".chip")].find((c) => c.dataset.filter === "Vesolje");
   chipVesolje.click();
@@ -534,7 +695,7 @@ function setFormCats(win, cats) {
     !!authWin.document.getElementById("meNameInput") &&
     !!authWin.document.getElementById("saveNameBtn"));
 
-  // 14. Brisanje uporabnika iz portala
+  // 14. Brisanje uporabnika iz uredništva
   FB.users["u-brisi"] = { id: "u-brisi", name: "Za brisanje", email: "brisi@test.si", avatar: "" };
   FB.roles["u-brisi"] = { role: "moderator", bannedUntil: null };
   FB.comments["cloud-1"] = {
@@ -544,11 +705,11 @@ function setFormCats(win, cats) {
     FB, storage: { local: {}, session: { "astronomski-utrinek-admin": "1" } }, nav: { url: "" }
   });
   await tick(250);
-  delWin.document.querySelector('.portal-nav-btn[data-tab="users"]').click();
+  goTo(delWin, "uporabniki");
   await tick(60);
   const delCard = [...delWin.document.querySelectorAll("#usersList .user-card")]
     .find((c) => c.dataset.uid === "u-brisi");
-  check("Uporabnik je viden v portalu pred brisanjem", !!delCard);
+  check("Uporabnik je viden pred brisanjem", !!delCard);
   const delUid = delCard.dataset.uid;
   const commentsBefore = Object.values(FB.comments).flatMap((l) => Object.values(l)).filter((c) => c.userId === delUid).length;
   check("Uporabnik ima komentarje v oblaku", commentsBefore > 0);
@@ -564,20 +725,14 @@ function setFormCats(win, cats) {
   check("Komentarji izbrisanega uporabnika izginejo iz oblaka",
     Object.values(FB.comments).flatMap((l) => Object.values(l)).filter((c) => c.userId === delUid).length === 0);
 
-  // 15. Drsenje v portalu (zavihek Novice je najvišji)
-  const css = fs.readFileSync(path.join(__dirname, "css", "admin-legacy.css"), "utf8");
-  check("Vsebina portala ima lasten drsnik",
-    /\.portal-scroll\s*\{[^}]*overflow-y:\s*auto/.test(css));
-  check("Vsebina portala se sme skrčiti (min-height: 0)",
-    /\.portal-scroll\s*\{[^}]*min-height:\s*0/.test(css) && /\.portal-main\s*\{[^}]*min-height:\s*0/.test(css));
-  check("Mreža portala dovoli krčenje stolpcev",
-    css.includes("grid-template-columns: 254px minmax(0, 1fr)") &&
-    css.includes("grid-template-columns: 300px minmax(0, 1fr)"));
-  check("Seznam člankov v portalu ne lovi drsenja",
-    /\.portal-panel \.admin-list,\s*\.portal-panel \.cat-list \{[^}]*max-height:\s*none/.test(css));
-  check("Razdelek Novice ni obrezan (overflow: visible)",
-    /\.portal-panel \.admin-layout \{[^}]*overflow:\s*visible/.test(css));
-
+  // 15. Postavitev uredništva (CSS)
+  const css = fs.readFileSync(path.join(__dirname, "css", "admin.css"), "utf8");
+  check("Stranski meni ostane na mestu pri drsenju",
+    /\.side\s*\{[^}]*position:\s*sticky[^}]*height:\s*100vh/.test(css));
+  check("Na telefonu se meni skrije v izvlečni predal",
+    /@media \(max-width: 960px\)[\s\S]*body\.side-open \.side/.test(css));
+  check("Razdelki se prikažejo samo, ko so aktivni",
+    /\.view\s*\{[^}]*display:\s*none/.test(css) && /\.view\.is-active\s*\{[^}]*display:\s*block/.test(css));
 
   console.log("▶ Takojšen prikaz, več kategorij in izbor urednika…");
 
@@ -617,6 +772,7 @@ function setFormCats(win, cats) {
     nav: { url: "" }
   });
   await tick(150);
+  catAdmin.document.querySelector(".side-new").click();
   check("V obrazcu so kljukice za kategorije (spustnega seznama ni več)",
     !catAdmin.document.getElementById("fCategory") &&
     catAdmin.document.querySelectorAll("#fCats input[name='fCat']").length >= 5);
@@ -624,7 +780,7 @@ function setFormCats(win, cats) {
     catAdmin.document.querySelectorAll("#fCats input[name='fCat']:checked").length === 1);
   catAdmin.document.getElementById("fTitle").value = "Raketa in vesolje hkrati";
   catAdmin.document.getElementById("fSummary").value = "Povzetek dveh kategorij.";
-  catAdmin.document.getElementById("fContent").value = "Vsebina.";
+  catAdmin.document.getElementById("richEditor").innerHTML = "<p>Vsebina.</p>";
   setFormCats(catAdmin, ["Vesolje", "Rakete"]);
   catAdmin.document.getElementById("articleForm")
     .dispatchEvent(new catAdmin.MouseEvent("submit", { bubbles: true, cancelable: true }));
@@ -652,6 +808,7 @@ function setFormCats(win, cats) {
   check("Pod kategorijo, ki je članek nima, ga ni",
     !catHome.document.getElementById("feed").textContent.includes("Raketa in vesolje hkrati"));
 
+  goTo(catAdmin, "kategorije");
   const raketeInput = catAdmin.document.querySelector(".cat-item[data-cat='Rakete'] .cat-item-name");
   raketeInput.value = "Izstrelki";
   raketeInput.dispatchEvent(new catAdmin.Event("change", { bubbles: true }));
@@ -670,6 +827,7 @@ function setFormCats(win, cats) {
     FB: catFB, storage: dumpStorage(catAdmin), nav: { url: "" }
   });
   await tick(200);
+  goTo(starAdmin, "clanki");
   check("Vsak članek v meniju ima zvezdico za izbor urednika",
     starAdmin.document.querySelectorAll("#adminList [data-feature]").length === 2);
   const starOf = (title) => [...starAdmin.document.querySelectorAll("#adminList [data-feature]")]

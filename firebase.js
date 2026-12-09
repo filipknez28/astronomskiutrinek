@@ -15,16 +15,30 @@ window.FB = (function () {
     return true;
   }
 
-  function buildUrl(path) {
-    return db + "/" + path + ".json";
+  function buildUrl(path, token) {
+    return db + "/" + path + ".json" + (token ? "?auth=" + encodeURIComponent(token) : "");
+  }
+
+  /* Prijavljen Firebase uporabnik (Google) pošlje ob zapisih svoj ID žeton,
+     da lahko pravila baze ločijo urednika od obiskovalca. */
+  async function idToken() {
+    try {
+      const fb = window.firebase;
+      const u = fb && fb.apps && fb.apps.length && fb.auth ? fb.auth().currentUser : null;
+      return u ? await u.getIdToken() : "";
+    } catch (e) {
+      return "";
+    }
   }
 
   async function req(path, options = {}) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 10000);
+    const method = options.method || "GET";
+    const token = method === "GET" && !options.auth ? "" : await idToken();
     try {
-      const res = await fetch(buildUrl(path), {
-        method: options.method || "GET",
+      const res = await fetch(buildUrl(path, token), {
+        method,
         headers: { "Content-Type": "application/json" },
         body: options.body,
         signal: ctrl.signal
@@ -186,8 +200,56 @@ window.FB = (function () {
     await req("site/categories", { method: "PUT", body: JSON.stringify(payload) });
   }
 
+  /* ===== Ogledi: stats/views/{id} in stats/daily/{YYYY-MM-DD} (atomarno povečanje) ===== */
+  function today() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  async function hitView(articleId) {
+    if (!articleId) return;
+    const inc = JSON.stringify({ ".sv": { increment: 1 } });
+    await Promise.all([
+      req("stats/views/" + encodeURIComponent(articleId), { method: "PUT", body: inc }),
+      req("stats/daily/" + today(), { method: "PUT", body: inc })
+    ]);
+  }
+
+  async function loadStats() {
+    const data = await req("stats", { auth: true });
+    return {
+      views: (data && data.views) || {},
+      daily: (data && data.daily) || {}
+    };
+  }
+
+  /* ===== Knjižnica medijev (naložene slike) ===== */
+  async function loadMedia() {
+    const data = await req("media", { auth: true });
+    if (!data || typeof data !== "object") return [];
+    return Object.entries(data)
+      .filter(([, m]) => m && typeof m === "object" && m.src)
+      .map(([id, m]) => ({ ...m, id }));
+  }
+
+  async function saveMedia(item) {
+    if (!item || !item.id) return;
+    await req("media/" + encodeURIComponent(item.id), { method: "PUT", body: JSON.stringify(item) });
+  }
+
+  async function deleteMedia(id) {
+    if (!id) return;
+    await req("media/" + encodeURIComponent(id), { method: "DELETE" });
+  }
+
   return {
     isConfigured,
+    hitView,
+    loadStats,
+    loadMedia,
+    saveMedia,
+    deleteMedia,
     loadArticles,
     saveArticle,
     deleteArticle,

@@ -94,8 +94,14 @@
     });
   }
 
-  function bind(textarea, surface, toolbar) {
-    if (!textarea || !surface) return { get: () => textarea.value, set: () => {} };
+  function escAttr(v) {
+    return String(v || "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  }
+
+  /* hooks (neobvezno): onLink, onImageUrl, onImageLibrary, onChange */
+  function bind(textarea, surface, toolbar, hooks) {
+    hooks = hooks || {};
+    if (!textarea || !surface) return { get: () => textarea.value, set: () => {}, sync: () => {} };
 
     textarea.setAttribute("hidden", "");
     textarea.setAttribute("aria-hidden", "true");
@@ -103,6 +109,10 @@
 
     const syncDown = () => {
       textarea.value = surface.innerHTML.trim();
+    };
+    const changed = () => {
+      syncDown();
+      if (hooks.onChange) hooks.onChange();
     };
     const set = (raw) => {
       surface.innerHTML = toHtml(raw) || "<p><br></p>";
@@ -112,20 +122,20 @@
     if (textarea.value) set(textarea.value);
     else surface.innerHTML = "<p><br></p>";
 
-    surface.addEventListener("input", syncDown);
+    surface.addEventListener("input", changed);
     surface.addEventListener("paste", (e) => {
       const html = e.clipboardData && e.clipboardData.getData("text/html");
       const text = e.clipboardData && e.clipboardData.getData("text/plain");
       if (!html && !text) return;
       e.preventDefault();
       document.execCommand("insertHTML", false, html ? sanitizeHtml(html) : textToHtml(text));
-      syncDown();
+      changed();
     });
 
     const cmd = (name, val = null) => {
       surface.focus();
       document.execCommand(name, false, val);
-      syncDown();
+      changed();
     };
 
     const insertImage = (src) => {
@@ -133,9 +143,9 @@
       document.execCommand(
         "insertHTML",
         false,
-        `<figure class="editor-figure"><img src="${src}" alt=""></figure><p><br></p>`
+        `<figure class="editor-figure"><img src="${escAttr(src)}" alt=""><figcaption>Opis slike</figcaption></figure><p><br></p>`
       );
-      syncDown();
+      changed();
     };
 
     if (toolbar) {
@@ -146,6 +156,9 @@
         const btn = e.target.closest("[data-cmd]");
         if (!btn) return;
         const c = btn.dataset.cmd;
+        if (c === "link" && hooks.onLink) { hooks.onLink(); return; }
+        if (c === "image-url" && hooks.onImageUrl) { hooks.onImageUrl(); return; }
+        if (c === "image-library") { if (hooks.onImageLibrary) hooks.onImageLibrary(); return; }
         if (c === "link") {
           const url = window.prompt("Povezava (https://…)", "https://");
           if (url) cmd("createLink", url.trim());
@@ -153,7 +166,7 @@
         }
         if (c === "image-url") {
           const url = window.prompt("Naslov slike (https://…)", "https://");
-          if (url) insertImage(url.trim());
+          if (url && /^https?:\/\//i.test(url.trim())) insertImage(url.trim());
           return;
         }
         if (c === "image-file") {
