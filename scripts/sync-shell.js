@@ -21,8 +21,8 @@ const SHELL = {
 
 function withCurrent(html, key) {
   // Aktivna povezava dobi aria-current="page"; data-nav je le pomoč predlogi.
-  return html.replace(/<a data-nav="(\w+)" (href="[^"]+")>/g, (m, k, href) =>
-    k === key ? `<a data-nav="${k}" ${href} aria-current="page">` : m
+  return html.replace(/<a ([^>]*?)data-nav="(\w+)"([^>]*)>/g, (m, pre, k, post) =>
+    k === key ? `<a ${pre}data-nav="${k}"${post} aria-current="page">` : m
   );
 }
 

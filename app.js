@@ -237,14 +237,22 @@ function saveCategoriesLocal() {
   } catch (e) { /* ignore */ }
 }
 
+/* Rubrike v glavi: na straneh z novicami filtrirajo na mestu, drugod vodijo v arhiv. */
 function paintChips() {
   const box = $("chips");
   if (!box) return;
   if (currentFilter !== "Vse" && !categories.includes(currentFilter)) currentFilter = "Vse";
   const all = ["Vse"].concat(categories);
-  box.innerHTML = all.map((name) =>
-    `<button type="button" class="chip${name === currentFilter ? " is-active" : ""}" data-filter="${escapeHtml(name)}">${escapeHtml(name)}</button>`
-  ).join("");
+  const label = (name) => (name === "Vse" ? "Vse novice" : name);
+  const inPlace = !!$("feed");
+  box.innerHTML = all.map((name) => {
+    if (!inPlace) {
+      const href = name === "Vse" ? "novice.html" : "novice.html?k=" + encodeURIComponent(name);
+      return `<a class="chip" data-filter="${escapeHtml(name)}" href="${href}">${escapeHtml(label(name))}</a>`;
+    }
+    const on = name === currentFilter;
+    return `<button type="button" class="chip${on ? " is-active" : ""}" data-filter="${escapeHtml(name)}"${on ? ' aria-current="true"' : ""}>${escapeHtml(label(name))}</button>`;
+  }).join("");
 }
 
 /* Kljukice za kategorije: članek jih lahko ima več.
@@ -587,8 +595,8 @@ function paintTopbar() {
   const m = $("topbarMoon");
   if (m) {
     const ph = moonPhase(new Date());
-    m.innerHTML = `${moonSvg(ph.p)}<span>${ph.name} · ${ph.lit} %</span>`;
-    m.title = "Faza lune danes";
+    m.innerHTML = `${moonSvg(ph.p)}<span>${ph.name}</span>`;
+    m.title = `Luna nocoj: ${ph.name.toLowerCase()}, osvetljena ${ph.lit} %`;
   }
 }
 
@@ -609,6 +617,7 @@ function initChrome() {
     onScroll();
   }
   paintTopbar();
+  paintChips();
   paintFooterCats();
   initMobileNav();
   paintAuthNav();
@@ -891,6 +900,8 @@ function renderSide() {
   const box = $("latestSide");
   if (!box) return;
   const ids = highlightIds().slice(1);
+  // Brez stranskega seznama je glavna zgodba vodoravna (slika levo, besedilo desno).
+  if (box.parentElement) box.parentElement.classList.toggle("is-solo", !ids.length);
   if (!ids.length) {
     box.classList.add("hidden");
     box.innerHTML = "";
@@ -935,7 +946,7 @@ function renderRails() {
     shown++;
     return `
       <section class="rail" aria-label="${escapeHtml(c)}">
-        <div class="rail-head"><h2>${escapeHtml(c)}</h2><a href="novice.html?k=${encodeURIComponent(c)}">Vse iz rubrike →</a></div>
+        <div class="rail-head"><h2>${escapeHtml(c)}</h2><a href="novice.html?k=${encodeURIComponent(c)}">Vse iz rubrike</a></div>
         <div class="news-grid">${items.map(cardHtml).join("")}</div>
       </section>`;
   }).join("");
@@ -968,7 +979,7 @@ function renderFeatured() {
   if ($("featuredBadge")) $("featuredBadge").textContent = "Izbor urednika";
   if (summary) summary.textContent = featured.summary || "";
   $("featuredMeta").textContent = featured.date
-    ? formatDate(featured.date) + " · " + authorOf(featured)
+    ? authorOf(featured) + ", " + formatDate(featured.date)
     : authorOf(featured);
   if (!card) return;
   card.setAttribute("tabindex", "0");
@@ -1752,9 +1763,11 @@ function initFilters() {
     if (!chip) return;
     currentFilter = chip.dataset.filter;
     feedLimit = FEED_PAGE;
-    document.querySelectorAll("#chips .chip").forEach((c) =>
-      c.classList.toggle("is-active", c === chip)
-    );
+    document.querySelectorAll("#chips .chip").forEach((c) => {
+      c.classList.toggle("is-active", c === chip);
+      if (c === chip) c.setAttribute("aria-current", "true");
+      else c.removeAttribute("aria-current");
+    });
     renderFeed();
   });
 

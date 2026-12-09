@@ -42,43 +42,34 @@
 </head>
 <body data-page="home">
 <!-- shell:header -->
-<div class="topbar">
-  <div class="container topbar-inner">
-    <span class="topbar-date" id="topbarDate"></span>
-    <span class="topbar-moon" id="topbarMoon"></span>
-    <span class="topbar-tag">Novice iz vesolja v slovenščini</span>
-  </div>
-</div>
 <header class="site-header">
   <div class="container masthead">
-    <a class="brand" href="index.html" aria-label="Astronomski Utrinek — domov">
+    <a class="brand" href="index.html" aria-label="Astronomski utrinek, domov">
       <img class="brand-logo" src="assets/brand/mark.svg" alt="" width="58" height="38" />
-      <span class="brand-text"><span class="brand-name">Astronomski</span><span class="brand-sub">utrinek</span></span>
+      <span class="brand-name">Astronomski utrinek</span>
     </a>
-    <nav class="main-nav" id="mainNav" aria-label="Glavna navigacija">
-      <a data-nav="home" href="index.html" aria-current="page">Domov</a>
-      <a data-nav="news" href="novice.html">Novice</a>
-      <a data-nav="about" href="o-strani.html">O strani</a>
+    <nav class="section-nav" id="mainNav" aria-label="Rubrike">
+      <div class="chips" id="chips">
+        <a class="chip" href="novice.html">Vse novice</a>
+        <a class="chip" href="novice.html?k=Vesolje">Vesolje</a>
+        <a class="chip" href="novice.html?k=Planeti">Planeti</a>
+        <a class="chip" href="novice.html?k=Rakete">Rakete</a>
+        <a class="chip" href="novice.html?k=Opazovanje">Opazovanje</a>
+        <a class="chip" href="novice.html?k=Raziskave">Raziskave</a>
+      </div>
     </nav>
     <div class="header-actions">
+      <span class="moon" id="topbarMoon"></span>
+      <a class="header-link" data-nav="about" href="o-strani.html">O strani</a>
       <span class="auth-slot" id="authSlot"></span>
-      <button class="nav-toggle" type="button" aria-label="Odpri meni" aria-expanded="false" aria-controls="mainNav">
-        <span></span><span></span><span></span>
-      </button>
     </div>
   </div>
 </header>
 <!-- /shell:header -->
 
-  <nav class="catbar" aria-label="Rubrike">
-    <div class="container">
-      <div class="chips" id="chips" role="tablist" aria-label="Filtri novic"></div>
-    </div>
-  </nav>
-
   <main id="novice" class="home">
     <div class="container">
-      <section class="lead-grid" id="top">
+      <section class="lead-grid is-solo" id="top">
         <article class="lead" id="featuredCard" tabindex="0" role="link" aria-label="Odpri izbrano novico">
           <div class="lead-media"><img id="featuredImg" src="assets/hero.jpg" alt="" fetchpriority="high" /></div>
           <div class="lead-body">
