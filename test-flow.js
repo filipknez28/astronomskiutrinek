@@ -391,6 +391,8 @@ function setFormCats(win, cats) {
   await tick(400);
   check("Komentarji preživijo popravek (isti članek)",
     artAfterEdit.document.getElementById("commentList").textContent.includes("Prvi komentar Zvezde"));
+  check("Popravljen članek bralcu pokaže, da je bil posodobljen",
+    /posodobljeno/.test(artAfterEdit.document.getElementById("articleByline").textContent));
 
   // 8. Osnutki in načrtovane objave
   const draftStorage = dumpStorage(editAdmin);

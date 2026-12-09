@@ -30,7 +30,7 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
 }
 .ico { width: 18px; height: 18px; flex-shrink: 0; }
 
-/* Mono oznaka (kicker) — občutek nadzornega središča */
+/* Oznaka rubrike nad naslovom */
 .kicker, .section-kicker {
   font-size: 0.88rem;
   font-weight: 600;
@@ -93,7 +93,6 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
   white-space: nowrap;
 }
 .badge + .badge::before { content: ", "; color: var(--accent); font-weight: 600; }
-.badge-live { color: var(--accent); }
 .badge-official {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.74rem; font-weight: 600;

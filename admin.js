@@ -95,11 +95,6 @@ function dateTimeLabel(iso) {
   if (isNaN(d)) return "";
   return `${formatDate(d)} ob ${timeOf(iso)}`;
 }
-function shortDate(iso) {
-  const d = new Date(iso);
-  if (isNaN(d)) return "";
-  return d.toLocaleDateString("sl-SI", { day: "numeric", month: "short" });
-}
 function stripHtml(html) {
   const tmp = document.createElement("div");
   tmp.innerHTML = String(html || "");
@@ -137,11 +132,6 @@ function articleState(a) {
   return "published";
 }
 const STATE_LABEL = { published: "Objavljeno", scheduled: "Načrtovano", draft: "Osnutek" };
-
-function statusMeta(a) {
-  const s = articleState(a);
-  return { label: STATE_LABEL[s], cls: "status-" + s };
-}
 
 function articleWhen(a) {
   const s = articleState(a);

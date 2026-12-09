@@ -94,52 +94,10 @@ function orgJsonLd() {
     "@type": "NewsMediaOrganization",
     name: "Astronomski Utrinek",
     url: SITE_URL + "/",
-    logo: absUrl("assets/favicon-512.png"),
+    logo: absUrl("assets/brand/favicon-512.png"),
     founder: { "@type": "Person", name: "Filip Knez" },
     inLanguage: "sl"
   };
-}
-
-function initPublicSeo() {
-  if (PAGE === "home") {
-    applySeo({
-      title: "Astronomski Utrinek — novice iz vesolja",
-      description: "Uredniške novice iz vesolja v slovenščini: odkritja, rakete, planeti in opazovanje nočnega neba.",
-      path: "/",
-      image: "assets/hero.jpg",
-      jsonLd: {
-        "@context": "https://schema.org",
-        "@graph": [
-          orgJsonLd(),
-          {
-            "@type": "WebSite",
-            name: "Astronomski Utrinek",
-            url: SITE_URL + "/",
-            inLanguage: "sl",
-            potentialAction: {
-              "@type": "SearchAction",
-              target: SITE_URL + "/novice?q={search_term_string}",
-              "query-input": "required name=search_term_string"
-            }
-          }
-        ]
-      }
-    });
-  } else if (PAGE === "news") {
-    applySeo({
-      title: "Novice — Astronomski Utrinek",
-      description: "Arhiv uredniških astronomskih novic v slovenščini.",
-      path: "/novice",
-      image: "assets/hero.jpg"
-    });
-  } else if (PAGE === "about") {
-    applySeo({
-      title: "O strani — Astronomski Utrinek",
-      description: "O uredništvu Astronomski Utrinek. Piše Filip Knez.",
-      path: "/o-strani",
-      image: "assets/filip-knez.jpg"
-    });
-  }
 }
 
 /* ---------- Pripomočki ---------- */
@@ -147,17 +105,6 @@ const $ = (id) => document.getElementById(id);
 
 function ico(name, cls) {
   return window.AUIcons && AUIcons.svg ? AUIcons.svg(name, cls) : "";
-}
-
-function catIconName(name) {
-  const n = String(name || "").toLowerCase();
-  if (n === "vse") return "grid";
-  if (/planet/.test(n)) return "planet";
-  if (/raket|izstrel/.test(n)) return "rocket";
-  if (/opaz/.test(n)) return "scope";
-  if (/razisk/.test(n)) return "atom";
-  if (/vesolj/.test(n)) return "orbit";
-  return "star";
 }
 
 function navigate(url) {
@@ -395,15 +342,6 @@ function authorOf(a) {
   return (a && a.author) || profile.name || "Filip Knez";
 }
 
-function guessCategory(title, summary) {
-  const t = (title + " " + (summary || "")).toLowerCase();
-  if (/mars|jupiter|saturn|vener|merkur|uran|neptun|pluto|lun|planet|exoplanet|proksim|bennu|asteroid|komet|comet|titan|evrop|encelad/.test(t)) return "Planeti";
-  if (/raket|rocket|izstrel|launch|falcon|starship|ariane|soyuz|vulcan|new glenn|starlink|iss|postaja/.test(t)) return "Rakete";
-  if (/teleskop|webb|hubble|observatorij|opazov|nebo|meteor|perzeid|mrk|eclipse|superlun|zvezda|auror|polarn/.test(t)) return "Opazovanje";
-  if (/galaks|meglic|nebula|črna luknja|black hole|supernova|zvezda|kozm|dark matter|temna/.test(t)) return "Vesolje";
-  return "Raziskave";
-}
-
 /* ---------- Glava, zgornja vrstica, noga ---------- */
 const MOON_CYCLE = 29.530588853;
 const MOON_REF = Date.UTC(2000, 0, 6, 18, 14); // znan mlaj
@@ -543,44 +481,7 @@ function applyFocus(el, a) {
   el.style.transformOrigin = f.x + "% " + f.y + "%";
 }
 
-/* ---------- Prikaz ob prihodu (scroll reveal) ---------- */
-let revealObserver = null;
-function initReveal() {
-  const els = document.querySelectorAll(".reveal:not(.is-visible)");
-  if (!els.length) return;
-  if (!("IntersectionObserver" in window)) {
-    els.forEach((el) => el.classList.add("is-visible"));
-    return;
-  }
-  if (!revealObserver) {
-    revealObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((en) => {
-          if (en.isIntersecting) {
-            en.target.classList.add("is-visible");
-            revealObserver.unobserve(en.target);
-          }
-        });
-      },
-      { threshold: 0.06, rootMargin: "0px 0px -24px 0px" }
-    );
-  }
-  els.forEach((el) => revealObserver.observe(el));
-}
-
-/* ---------- Viri novic (API + zaloga) ---------- */
-async function fetchJson(url, ms = 9000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try {
-    const res = await fetch(url, { signal: ctrl.signal });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
+/* ---------- Izbor urednika ---------- */
 function pickFeatured() {
   const visible = allArticles().filter(isPublicVisible);
   // Ročno označena novica (⭐ v nadzorni plošči) je izbor urednika; sicer najnovejša.
@@ -985,7 +886,7 @@ function paintByline(a) {
     <img src="${escapeHtml(avatar)}" alt="${escapeHtml(name)}" />
     <div>
       <strong>${escapeHtml(name)}</strong>
-      <span>${escapeHtml(catsLabel(a) || a.category || "")} · ${escapeHtml(formatDate(a.date))}</span>
+      <span>${escapeHtml(a.author && a.author !== profile.name ? "Avtor" : (profile.role || "Urednik"))}${a.editedAt ? `, posodobljeno ${escapeHtml(formatDate(a.editedAt))}` : ""}</span>
     </div>`;
 }
 
@@ -1033,19 +934,6 @@ function countView(a) {
     sessionStorage.setItem(key, "1");
   } catch (e) { /* zasebni način */ }
   if (fbReady() && FB.hitView) FB.hitView(a.id).catch(() => { /* offline */ });
-}
-
-function showModal(id) {
-  const el = $(id);
-  if (!el) return;
-  el.classList.remove("hidden");
-  el.setAttribute("aria-hidden", "false");
-}
-function hideModal(id) {
-  const el = $(id);
-  if (!el) return;
-  el.classList.add("hidden");
-  el.setAttribute("aria-hidden", "true");
 }
 
 /* ---------- Skriti sprožilec je odstranjen — uredništvo se odpre z Google prijavo ---------- */
@@ -1679,7 +1567,6 @@ async function init() {
   if (PAGE === "article") {
     initReadProgress();
     await renderArticlePage();
-    initReveal();
     return;
   }
 
@@ -1688,7 +1575,6 @@ async function init() {
 
   if (PAGE === "about") {
     paintPublicProfile();
-    initReveal();
     return;
   }
 
@@ -1703,7 +1589,6 @@ async function init() {
   pickFeatured();
   renderFeatured();
   renderFeed();
-  initReveal();
   await syncFromCloud();
   await syncCategoriesFromCloud();
   pickFeatured();

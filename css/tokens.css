@@ -16,7 +16,7 @@
   --ink: #eef1f8;
   --ink-2: #c9d0e2;
   --muted: #8b95ad;
-  --faint: #5d6882;
+  --faint: #7782a0;
 
   /* Poudarki */
   --accent: #ffb454;
@@ -30,7 +30,6 @@
   /* Pisave */
   --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Oblika */
   --radius: 6px;

@@ -107,8 +107,8 @@ npm start
 npm test
 ```
 
-Glava in noga sta enaki na vseh javnih straneh. Uredi ju v `index.html` med oznakama
-`<!-- shell:header -->` / `<!-- shell:footer -->` in ju prenesi v ostale strani:
+Glava in noga sta enaki na vseh javnih straneh. Uredi ju v `scripts/shell/header.html`
+in `scripts/shell/footer.html`, nato ju prenesi v vse strani:
 
 ```bash
 npm run shell
