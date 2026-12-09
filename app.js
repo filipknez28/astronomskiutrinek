@@ -543,24 +543,61 @@ function guessCategory(title, summary) {
   return "Raziskave";
 }
 
-/* ---------- Zvezdno nebo (subtilno) ---------- */
-function buildStarfield() {
-  const el = $("starfield");
-  if (!el) return;
-  const n = Math.min(48, Math.floor(window.innerWidth / 28));
-  const frag = document.createDocumentFragment();
-  for (let i = 0; i < n; i++) {
-    const s = document.createElement("span");
-    const size = Math.random() * 1.2 + 0.5;
-    s.style.width = size + "px";
-    s.style.height = size + "px";
-    s.style.left = Math.random() * 100 + "vw";
-    s.style.top = Math.random() * 100 + "vh";
-    s.style.animationDelay = (Math.random() * 8).toFixed(2) + "s";
-    s.style.animationDuration = (5 + Math.random() * 6).toFixed(2) + "s";
-    frag.appendChild(s);
+/* ---------- Glava, zgornja vrstica, noga ---------- */
+const MOON_CYCLE = 29.530588853;
+const MOON_REF = Date.UTC(2000, 0, 6, 18, 14); // znan mlaj
+
+/* Faza lune (0 = mlaj, 0.5 = polna luna) in osvetljenost. */
+function moonPhase(date) {
+  const days = ((date || new Date()).getTime() - MOON_REF) / 86400000;
+  const age = ((days % MOON_CYCLE) + MOON_CYCLE) % MOON_CYCLE;
+  const p = age / MOON_CYCLE;
+  const lit = Math.round(((1 - Math.cos(2 * Math.PI * p)) / 2) * 100);
+  const names = [
+    [1.84, "Mlaj"], [5.53, "Rastoči srp"], [9.22, "Prvi krajec"], [12.91, "Rastoča luna"],
+    [16.61, "Polna luna"], [20.3, "Pojemajoča luna"], [23.99, "Zadnji krajec"], [27.68, "Pojemajoči srp"]
+  ];
+  const hit = names.find((n) => age < n[0]);
+  return { p, lit, name: hit ? hit[1] : "Mlaj" };
+}
+
+/* Majhna SVG ikona lune z osvetljenim delom ustrezne faze. */
+function moonSvg(p) {
+  const r = 6, c = 7;
+  const rx = (r * Math.abs(Math.cos(2 * Math.PI * p))).toFixed(2);
+  let lit;
+  if (p < 0.5) {
+    const sweep = p < 0.25 ? 0 : 1;
+    lit = `M${c} ${c - r}A${r} ${r} 0 0 1 ${c} ${c + r}A${rx} ${r} 0 0 ${sweep} ${c} ${c - r}Z`;
+  } else {
+    const sweep = p > 0.75 ? 1 : 0;
+    lit = `M${c} ${c - r}A${r} ${r} 0 0 0 ${c} ${c + r}A${rx} ${r} 0 0 ${sweep} ${c} ${c - r}Z`;
   }
-  el.appendChild(frag);
+  return `<svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".45"/><path d="${lit}" fill="#ffb454"/></svg>`;
+}
+
+function paintTopbar() {
+  const d = $("topbarDate");
+  if (d) {
+    try {
+      d.textContent = new Date().toLocaleDateString("sl-SI", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    } catch (e) { d.textContent = ""; }
+  }
+  const m = $("topbarMoon");
+  if (m) {
+    const ph = moonPhase(new Date());
+    m.innerHTML = `${moonSvg(ph.p)}<span>${ph.name} · ${ph.lit} %</span>`;
+    m.title = "Faza lune danes";
+  }
+}
+
+/* Povezave rubrik v nogi sledijo seznamu kategorij. */
+function paintFooterCats() {
+  const ul = $("footerCats");
+  if (!ul) return;
+  ul.innerHTML = categories
+    .map((c) => `<li><a href="novice.html?k=${encodeURIComponent(c)}">${escapeHtml(c)}</a></li>`)
+    .join("");
 }
 
 function initChrome() {
@@ -570,87 +607,58 @@ function initChrome() {
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
   }
+  paintTopbar();
+  paintFooterCats();
   initMobileNav();
   paintAuthNav();
   window.addEventListener("au-auth", paintAuthNav);
 }
 
+/* Mobilni meni: razpade pod glavo (CSS), tukaj samo preklop razreda. */
 function initMobileNav() {
   const header = document.querySelector(".site-header");
   const btn = document.querySelector(".nav-toggle");
   const nav = document.getElementById("mainNav");
   if (!header || !btn || !nav) return;
 
-  const home = header.querySelector(".header-inner");
-  let scrim = document.querySelector(".nav-scrim");
-  if (!scrim) {
-    scrim = document.createElement("button");
-    scrim.type = "button";
-    scrim.className = "nav-scrim";
-    scrim.setAttribute("aria-label", "Zapri meni");
-    document.body.appendChild(scrim);
-  }
-
-  const isMobile = () => {
-    try {
-      return !!(window.matchMedia && window.matchMedia("(max-width: 860px)").matches);
-    } catch (e) {
-      return false;
-    }
-  };
-
-  const placeNav = () => {
-    if (isMobile()) {
-      if (nav.parentElement !== document.body) document.body.appendChild(nav);
-    } else if (home && nav.parentElement !== home) {
-      home.appendChild(nav);
-    }
-  };
-
   const setOpen = (open) => {
-    open = !!open && isMobile();
-    header.classList.toggle("nav-open", open);
-    nav.classList.toggle("is-open", open);
-    document.body.classList.toggle("nav-lock", open);
-    scrim.classList.toggle("is-on", open);
+    header.classList.toggle("nav-open", !!open);
+    document.body.classList.toggle("nav-lock", !!open);
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     btn.setAttribute("aria-label", open ? "Zapri meni" : "Odpri meni");
   };
 
-  placeNav();
-  window.addEventListener("resize", () => {
-    placeNav();
-    if (!isMobile()) setOpen(false);
-  });
-
   btn.addEventListener("click", (e) => {
     e.preventDefault();
-    e.stopPropagation();
     setOpen(!header.classList.contains("nav-open"));
   });
-  scrim.addEventListener("click", () => setOpen(false));
   nav.addEventListener("click", (e) => {
     if (e.target.closest("a")) setOpen(false);
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") setOpen(false);
   });
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 860) setOpen(false);
+  });
 }
 
 function paintAuthNav() {
-  const nav = document.querySelector(".main-nav");
-  if (!nav) return;
-  let slot = nav.querySelector(".auth-slot");
-  if (!slot) {
-    slot = document.createElement("span");
-    slot.className = "auth-slot";
-    nav.appendChild(slot);
-  }
+  const slot = $("authSlot") || (() => {
+    const nav = document.querySelector(".main-nav");
+    if (!nav) return null;
+    let s = nav.querySelector(".auth-slot");
+    if (!s) {
+      s = document.createElement("span");
+      s.className = "auth-slot";
+      nav.appendChild(s);
+    }
+    return s;
+  })();
+  if (!slot) return;
   const u = window.AUAuth && AUAuth.current && AUAuth.current();
   if (u) {
-    const av = u.avatar
-      ? `<img src="${escapeHtml(u.avatar)}" alt="">`
-      : "";
+    const av = u.avatar ? `<img src="${escapeHtml(u.avatar)}" alt="">` : "";
     slot.innerHTML = `<a class="nav-user" href="prijava.html">${av}<span>${escapeHtml(u.name)}</span></a>`;
   } else {
     slot.innerHTML = `<a href="prijava.html">Prijava</a>`;
@@ -2838,7 +2846,6 @@ function renderPortalProfile() {
 
 /* ---------- Zagon ---------- */
 async function init() {
-  buildStarfield();
   initChrome();
   syncRolesFromCloud();
   await syncProfileFromCloud();

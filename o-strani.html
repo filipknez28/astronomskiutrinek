@@ -7,7 +7,7 @@
   <meta name="description" content="O uredništvu Astronomski Utrinek. Slovenski dnevnik neba piše Filip Knez." />
   <meta name="robots" content="index, follow" />
   <meta name="author" content="Filip Knez" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#06080f" />
   <link rel="canonical" href="https://astronomskiutrinek.top/o-strani" />
   <meta property="og:type" content="profile" />
   <meta property="og:locale" content="sl_SI" />
@@ -25,43 +25,47 @@
   <link rel="icon" href="/assets/favicon-512.png" sizes="512x512" type="image/png" />
   <link rel="apple-touch-icon" href="/assets/favicon-180.png" />
   <link rel="manifest" href="site.webmanifest" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="preload" href="assets/fonts/Newsreader-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/Inter-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/fonts.css" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/site.css" />
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"Person","name":"Filip Knez","jobTitle":"Urednik","worksFor":{"@type":"NewsMediaOrganization","name":"Astronomski Utrinek","url":"https://astronomskiutrinek.top/"},"image":"https://astronomskiutrinek.top/assets/filip-knez.jpg"}
   </script>
 </head>
 <body data-page="about">
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="index.html">
-        <span class="brand-mark">
-          <img class="brand-logo" src="assets/logo-clean.png" alt="Logotip Astronomski Utrinek"
-               onerror="var p=this.parentElement; this.remove(); p.classList.add('is-fallback'); p.parentElement.classList.add('is-fallback');" />
-          <span class="brand-emoji" aria-hidden="true"><svg class="ico ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 4.8A7.8 7.8 0 1 0 19 14.6 6.2 6.2 0 0 1 15.2 4.8z"/></svg></span>
-        </span>
-        <span class="brand-text">Astronomski <strong>Utrinek</strong></span>
-      </a>
+<!-- shell:header -->
+<div class="topbar">
+  <div class="container topbar-inner">
+    <span class="topbar-date" id="topbarDate"></span>
+    <span class="topbar-moon" id="topbarMoon"></span>
+    <span class="topbar-tag">Novice iz vesolja v slovenščini</span>
+  </div>
+</div>
+<header class="site-header">
+  <div class="container masthead">
+    <a class="brand" href="index.html" aria-label="Astronomski Utrinek — domov">
+      <img class="brand-logo" src="assets/brand/mark.svg" alt="" width="38" height="38" />
+      <span class="brand-text"><span class="brand-name">Astronomski</span><span class="brand-sub">utrinek</span></span>
+    </a>
+    <nav class="main-nav" id="mainNav" aria-label="Glavna navigacija">
+      <a data-nav="home" href="index.html">Domov</a>
+      <a data-nav="news" href="novice.html">Novice</a>
+      <a data-nav="about" href="o-strani.html" aria-current="page">O strani</a>
+    </nav>
+    <div class="header-actions">
+      <span class="auth-slot" id="authSlot"></span>
       <button class="nav-toggle" type="button" aria-label="Odpri meni" aria-expanded="false" aria-controls="mainNav">
         <span></span><span></span><span></span>
       </button>
-      <nav class="main-nav" id="mainNav" aria-label="Glavna navigacija">
-        <a href="index.html">Domov</a>
-        <a href="o-strani.html" aria-current="page">O strani</a>
-      </nav>
     </div>
-  </header>
+  </div>
+</header>
+<!-- /shell:header -->
 
   <main id="o-strani" class="about about-page">
-    <svg class="about-deco" viewBox="0 0 280 160" fill="none" aria-hidden="true">
-      <ellipse cx="140" cy="86" rx="92" ry="28" stroke="currentColor"/>
-      <ellipse cx="140" cy="86" rx="58" ry="16" stroke="currentColor"/>
-      <circle cx="140" cy="86" r="8" fill="currentColor"/>
-      <circle cx="218" cy="68" r="3.5" fill="currentColor"/>
-      <path d="M214 64 248 34" stroke="currentColor" stroke-width="1.4"/>
-    </svg>
     <div class="container about-grid">
       <div>
         <p class="section-kicker">Urednik</p>
@@ -111,22 +115,47 @@
     </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <span class="brand-mark brand-mark-icon"><img src="assets/mark.png" alt="Astronomski Utrinek" /></span>
-        <p><strong>Astronomski Utrinek</strong><br />Novice iz vesolja, vsak dan.</p>
-      </div>
-      <nav class="footer-nav" aria-label="Navigacija v nogi">
-        <a href="index.html">Domov</a>
-        <a href="o-strani.html">O strani</a>
-      </nav>
+<!-- shell:footer -->
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="index.html" aria-label="Astronomski Utrinek — domov">
+        <img class="brand-logo" src="assets/brand/mark.svg" alt="" width="38" height="38" />
+        <span class="brand-text"><span class="brand-name">Astronomski</span><span class="brand-sub">utrinek</span></span>
+      </a>
+      <p>Uredniške novice iz vesolja v slovenščini: odkritja, izstrelitve, planeti in nočno nebo.</p>
     </div>
-    <div class="container footer-bottom">
-      <p class="secret-trigger">© 2026 Astronomski Utrinek. Vse pravice pridržane.</p>
-      <a class="footer-support" href="mailto:filip.knez28@gmail.com">Podpora: filip.knez28@gmail.com</a>
+    <nav class="footer-col" aria-label="Rubrike">
+      <h4>Rubrike</h4>
+      <ul id="footerCats">
+        <li><a href="novice.html?k=Vesolje">Vesolje</a></li>
+        <li><a href="novice.html?k=Planeti">Planeti</a></li>
+        <li><a href="novice.html?k=Rakete">Rakete</a></li>
+        <li><a href="novice.html?k=Opazovanje">Opazovanje</a></li>
+        <li><a href="novice.html?k=Raziskave">Raziskave</a></li>
+      </ul>
+    </nav>
+    <nav class="footer-col" aria-label="Stran">
+      <h4>Stran</h4>
+      <ul>
+        <li><a href="index.html">Domov</a></li>
+        <li><a href="novice.html">Vse novice</a></li>
+        <li><a href="o-strani.html">O strani</a></li>
+        <li><a href="prijava.html">Prijava</a></li>
+      </ul>
+    </nav>
+    <div class="footer-col">
+      <h4>Uredništvo</h4>
+      <p>Urednik: Filip Knez</p>
+      <p><a href="mailto:filip.knez28@gmail.com">filip.knez28@gmail.com</a></p>
     </div>
-  </footer>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 Astronomski Utrinek. Vse pravice pridržane.</p>
+    <p>Novice iz vesolja, vsak dan.</p>
+  </div>
+</footer>
+<!-- /shell:footer -->
 
   <script src="firebase-config.js"></script>
   <script src="firebase.js"></script>
