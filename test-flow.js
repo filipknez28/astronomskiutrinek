@@ -135,8 +135,8 @@ function setFormCats(win, cats) {
 
   // Logotip v glavi
   const headerLogo = document.querySelector(".site-header .brand-logo");
-  check("Logotip v glavi kaže na assets/logo-clean.png",
-    headerLogo && headerLogo.getAttribute("src") === "assets/logo-clean.png");
+  check("Logotip v glavi kaže na assets/brand/mark.svg",
+    headerLogo && headerLogo.getAttribute("src") === "assets/brand/mark.svg");
 
   // 1b. Skriti sprožilec je odstranjen
   check("Noga nima več skritega sprožilca (secretTrigger)", !document.getElementById("secretTrigger"));
@@ -565,7 +565,7 @@ function setFormCats(win, cats) {
     Object.values(FB.comments).flatMap((l) => Object.values(l)).filter((c) => c.userId === delUid).length === 0);
 
   // 15. Drsenje v portalu (zavihek Novice je najvišji)
-  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "css", "admin-legacy.css"), "utf8");
   check("Vsebina portala ima lasten drsnik",
     /\.portal-scroll\s*\{[^}]*overflow-y:\s*auto/.test(css));
   check("Vsebina portala se sme skrčiti (min-height: 0)",

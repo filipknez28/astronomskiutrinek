@@ -293,6 +293,7 @@ function renderCatList() {
 
 function paintCategoriesUI() {
   paintChips();
+  paintFooterCats();
   paintCategoryChecks();
   renderCatList();
 }
@@ -779,14 +780,73 @@ function matchesFilters(a) {
   return true;
 }
 
+/* Kartica novice — enaka v mreži, rubrikah in pri "Več o temi". */
+function cardHtml(a) {
+  const cats = catsOf(a);
+  const badges = cats.length
+    ? `<div class="card-badges">${cats.map((c) => `<span class="badge">${escapeHtml(c)}</span>`).join("")}</div>`
+    : "";
+  const focus = imageFocus(a);
+  const img = a.image
+    ? `<img src="${escapeHtml(a.image)}" alt="${escapeHtml(a.title)}" loading="lazy"
+           style="object-position:${focus.x}% ${focus.y}%;transform:scale(${focus.z});transform-origin:${focus.x}% ${focus.y}%"
+           onerror="this.parentElement.classList.add('no-img'); this.remove();" />`
+    : "";
+  return `
+    <a class="news-card" data-id="${escapeHtml(a.id)}" href="${articleUrl(a.id)}"
+       aria-label="Preberi: ${escapeHtml(a.title)}">
+      <div class="card-img ${img ? "" : "no-img"}">${img}</div>
+      <div class="card-body">
+        ${badges}
+        <h3>${escapeHtml(a.title)}</h3>
+        <p>${escapeHtml(a.summary)}</p>
+        <div class="card-meta meta"><time>${formatDate(a.date)}</time><span class="card-byline">${escapeHtml(authorOf(a))}</span></div>
+      </div>
+    </a>`;
+}
+
+/* Klik na kartico odpre članek prek predpomnilnika (takojšen prikaz). */
+function bindCards(root) {
+  if (!root) return;
+  root.querySelectorAll(".news-card, .side-item").forEach((card) => {
+    card.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      openArticle(card.dataset.id);
+    });
+  });
+}
+
+const FEED_PAGE = 9;
+let feedLimit = FEED_PAGE;
+const HIGHLIGHT_MIN = 5; // od toliko novic naprej naslovnica dobi stranski seznam
+
+function isDefaultView() {
+  return currentFilter === "Vse" && !searchTerm;
+}
+
+/* Novice, ki so na naslovnici že izpostavljene (glavna zgodba + stranski seznam). */
+function highlightIds() {
+  if (PAGE !== "home" || !isDefaultView()) return [];
+  const visible = allArticles().filter(isPublicVisible);
+  if (visible.length < HIGHLIGHT_MIN || !featured) return [];
+  return [featured.id].concat(visible.filter((a) => a.id !== featured.id).slice(0, 3).map((a) => a.id));
+}
+
+function nPlural(n) {
+  return n === 1 ? "novica" : n === 2 ? "novici" : n === 3 || n === 4 ? "novice" : "novic";
+}
+
 function renderFeed() {
   const feed = $("feed");
   if (!feed) return;
   const list = allArticles().filter(isPublicVisible).filter(matchesFilters);
   const info = $("feedInfo");
+  const more = $("feedMore");
 
   if (list.length === 0) {
     feed.innerHTML = "";
+    if (more) more.classList.add("hidden");
     const total = allArticles().length;
     // Dokler oblak še ni odgovoril, ne trdimo, da novic ni — prikažemo nalaganje.
     const loading = !total && !cloudSyncDone && fbReady();
@@ -795,9 +855,7 @@ function renderFeed() {
       : total
         ? "Ni zadetkov za izbrani filter ali iskalni niz."
         : "Še ni objavljenih novic. Prva prihaja kmalu!";
-    if (info) info.textContent = loading
-      ? "Nalagam novice …"
-      : (total ? emptyMsg : "Filip Knez");
+    if (info) info.textContent = loading ? "Nalagam novice …" : (total ? emptyMsg : "Filip Knez");
     if ($("feedStatus")) {
       if (loading) {
         $("feedStatus").classList.add("hidden");
@@ -807,66 +865,92 @@ function renderFeed() {
         $("feedStatus").innerHTML = art + "<p>" + emptyMsg + "</p>";
       }
     }
+    renderRails();
     return;
   }
   if ($("feedStatus")) $("feedStatus").classList.add("hidden");
 
-  feed.innerHTML = list
-    .map((a) => {
-      // Značke so kategorije — vse novice so uredniške, zato značke „Uredniška“ ni več.
-      const badges = catsOf(a).length
-        ? `<div class="card-badges">` +
-          catsOf(a).map((c) => `<span class="badge">${escapeHtml(c)}</span>`).join("") +
-          `</div>`
-        : "";
-      const focus = imageFocus(a);
-      const img = a.image
-        ? `<img src="${escapeHtml(a.image)}" alt="${escapeHtml(a.title)}" loading="lazy"
-               style="object-position:${focus.x}% ${focus.y}%;transform:scale(${focus.z});transform-origin:${focus.x}% ${focus.y}%"
-               onerror="this.parentElement.classList.add('no-img'); this.remove();" />`
-        : "";
-      return `
-      <a class="news-card reveal" data-id="${escapeHtml(a.id)}" href="${articleUrl(a.id)}"
-         aria-label="Preberi: ${escapeHtml(a.title)}">
-        <div class="card-img ${img ? "" : "no-img"}">
-          ${img}
-          ${badges}
-        </div>
-        <div class="card-body">
-          <time>${formatDate(a.date)}</time>
-          <p class="card-byline">${escapeHtml(authorOf(a))}</p>
-          <h3>${escapeHtml(a.title)}</h3>
-          <p>${escapeHtml(a.summary)}</p>
-          <span class="read-more">Preberi zgodbo</span>
-        </div>
-      </a>`;
-    })
-    .join("");
+  // Na naslovnici izpostavljene novice ne ponavljamo v mreži.
+  const skip = highlightIds();
+  const rest = skip.length ? list.filter((a) => !skip.includes(a.id)) : list;
+  const shown = rest.slice(0, feedLimit);
+  feed.innerHTML = shown.map(cardHtml).join("");
+  if (more) more.classList.toggle("hidden", rest.length <= shown.length);
+  const section = $("feedSection");
+  if (section) section.classList.toggle("hidden", skip.length > 0 && rest.length === 0);
 
-  // Vse objavljene novice so uredniške — prikaži le preprost števec in avtorja.
-  const nPlural = (n) => (n === 1 ? "novica" : n === 2 ? "novici" : n === 3 || n === 4 ? "novice" : "novic");
-  if (info) {
-    info.textContent = `${list.length} ${nPlural(list.length)} • Filip Knez`;
+  if (info) info.textContent = `${list.length} ${nPlural(list.length)} • Filip Knez`;
+
+  bindCards(feed);
+  renderSide();
+  renderRails();
+}
+
+/* Stranski seznam ob glavni zgodbi: naslednje tri najnovejše. */
+function renderSide() {
+  const box = $("latestSide");
+  if (!box) return;
+  const ids = highlightIds().slice(1);
+  if (!ids.length) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
   }
+  const items = ids.map(findArticle).filter(Boolean);
+  box.innerHTML = `<h2 class="side-head">Zadnje novice</h2>` + items.map((a) => {
+    const f = imageFocus(a);
+    const thumb = a.image
+      ? `<div class="side-thumb"><img src="${escapeHtml(a.image)}" alt="" loading="lazy" style="object-position:${f.x}% ${f.y}%" onerror="this.remove()" /></div>`
+      : `<div class="side-thumb card-img no-img"></div>`;
+    return `
+      <a class="side-item" data-id="${escapeHtml(a.id)}" href="${articleUrl(a.id)}">
+        <div>
+          <span class="badge">${escapeHtml(catsOf(a)[0] || "")}</span>
+          <h3>${escapeHtml(a.title)}</h3>
+          <time class="meta">${formatDate(a.date)}</time>
+        </div>
+        ${thumb}
+      </a>`;
+  }).join("");
+  box.classList.remove("hidden");
+  bindCards(box);
+}
 
-  feed.querySelectorAll(".news-card").forEach((card) => {
-    card.addEventListener("click", (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      openArticle(card.dataset.id);
-    });
-  });
-
-  initReveal();
+/* Rubrike na naslovnici: za vsako kategorijo do tri novice. */
+function renderRails() {
+  const box = $("rails");
+  if (!box) return;
+  const visible = allArticles().filter(isPublicVisible);
+  if (!isDefaultView() || visible.length < 12) {
+    box.innerHTML = "";
+    return;
+  }
+  // Največ tri rubrike, v vsaki le novice, ki niso že v mreži zgoraj.
+  const above = new Set(highlightIds().concat(visible.filter((a) => !highlightIds().includes(a.id)).slice(0, feedLimit).map((a) => a.id)));
+  let shown = 0;
+  box.innerHTML = categories.map((c) => {
+    if (shown >= 3) return "";
+    const items = visible.filter((a) => catsOf(a).includes(c) && !above.has(a.id)).slice(0, 3);
+    if (items.length < 2) return "";
+    shown++;
+    return `
+      <section class="rail" aria-label="${escapeHtml(c)}">
+        <div class="rail-head"><h2>${escapeHtml(c)}</h2><a href="novice.html?k=${encodeURIComponent(c)}">Vse iz rubrike →</a></div>
+        <div class="news-grid">${items.map(cardHtml).join("")}</div>
+      </section>`;
+  }).join("");
+  bindCards(box);
 }
 
 function renderFeatured() {
   if (!$("featuredTitle")) return;
   const card = $("featuredCard");
+  const summary = $("featuredSummary");
   if (!featured) {
     if ($("featuredImg")) $("featuredImg").src = "assets/hero.jpg";
     $("featuredTitle").textContent = "Astronomski Utrinek";
     if ($("featuredBadge")) $("featuredBadge").textContent = "Novice iz vesolja";
+    if (summary) summary.textContent = "Uredniške novice iz vesolja v slovenščini: odkritja, izstrelitve, planeti in nočno nebo.";
     if ($("featuredMeta")) $("featuredMeta").textContent = "Uredništvo Filipa Kneza";
     if (card) {
       card.onclick = null;
@@ -878,9 +962,11 @@ function renderFeatured() {
     return;
   }
   $("featuredImg").src = featured.image || "assets/hero.jpg";
+  $("featuredImg").alt = featured.title;
   applyFocus($("featuredImg"), featured);
   $("featuredTitle").textContent = featured.title;
   if ($("featuredBadge")) $("featuredBadge").textContent = "Izbor urednika";
+  if (summary) summary.textContent = featured.summary || "";
   $("featuredMeta").textContent = featured.date
     ? formatDate(featured.date) + " · " + authorOf(featured)
     : authorOf(featured);
@@ -937,6 +1023,9 @@ function paintArticle(a) {
   if ($("articleModalSummary")) $("articleModalSummary").textContent = a.summary || "";
   if ($("articleModalContent")) $("articleModalContent").innerHTML = renderRich(a.content);
   paintByline(a);
+  paintReadTime(a);
+  paintShare(a);
+  renderRelated(a);
   const link = $("articleModalLink");
   if (link) {
     if (a.sourceUrl) {
@@ -947,6 +1036,74 @@ function paintArticle(a) {
       link.classList.add("hidden");
     }
   }
+}
+
+/* Čas branja (približno 200 besed na minuto). */
+function paintReadTime(a) {
+  const el = $("articleReadTime");
+  if (!el) return;
+  const text = String(a.content || "").replace(/<[^>]+>/g, " ") + " " + (a.summary || "");
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const min = Math.max(1, Math.round(words / 200));
+  el.textContent = `${min} min branja`;
+}
+
+function paintShare(a) {
+  const url = SITE_URL + "/clanek?id=" + encodeURIComponent(a.id);
+  const x = $("shareX");
+  if (x) x.href = "https://x.com/intent/tweet?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(a.title || "");
+  const fb = $("shareFb");
+  if (fb) fb.href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url);
+  const copy = $("shareCopy");
+  if (copy && !copy.dataset.bound) {
+    copy.dataset.bound = "1";
+    copy.addEventListener("click", async () => {
+      const link = copy.dataset.url || url;
+      try {
+        await navigator.clipboard.writeText(link);
+        copy.textContent = "Kopirano ✓";
+      } catch (e) {
+        window.prompt("Kopiraj povezavo:", link);
+      }
+      setTimeout(() => { copy.textContent = "Kopiraj povezavo"; }, 1800);
+    });
+  }
+  if (copy) copy.dataset.url = url;
+}
+
+/* Več o temi: novice z isto rubriko, sicer najnovejše. */
+function renderRelated(a) {
+  const box = $("relatedBox");
+  const grid = $("relatedGrid");
+  if (!box || !grid) return;
+  const cats = catsOf(a);
+  const others = allArticles().filter((x) => x.id !== a.id && isPublicVisible(x));
+  const same = others.filter((x) => catsOf(x).some((c) => cats.includes(c)));
+  const pick = same.concat(others.filter((x) => !same.includes(x))).slice(0, 3);
+  if (!pick.length) {
+    box.classList.add("hidden");
+    grid.innerHTML = "";
+    return;
+  }
+  grid.innerHTML = pick.map(cardHtml).join("");
+  box.classList.remove("hidden");
+  bindCards(grid);
+}
+
+/* Vrstica napredka branja na vrhu strani članka. */
+function initReadProgress() {
+  const bar = document.querySelector("#readProgress span");
+  const body = $("articleModalContent");
+  if (!bar || !body) return;
+  const update = () => {
+    const r = body.getBoundingClientRect();
+    const total = r.height - window.innerHeight * 0.6;
+    const done = Math.min(1, Math.max(0, -r.top / (total > 0 ? total : 1)));
+    bar.style.width = (done * 100).toFixed(1) + "%";
+  };
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", update);
+  update();
 }
 
 
@@ -1574,19 +1731,28 @@ function initAdmin() {
 /* ---------- Filtri in iskanje ---------- */
 function initFilters() {
   if (!$("chips") || !$("searchInput")) return;
-  paintChips();
   try {
-    const q = new URLSearchParams(window.location.search).get("q");
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("q");
     if (q) {
       $("searchInput").value = q;
       searchTerm = q.trim().toLowerCase();
     }
+    const k = params.get("k");
+    if (k && categories.includes(k)) currentFilter = k;
   } catch (e) { /* ignore */ }
+  paintChips();
+  const moreBtn = $("feedMoreBtn");
+  if (moreBtn) moreBtn.addEventListener("click", () => {
+    feedLimit += FEED_PAGE;
+    renderFeed();
+  });
   $("chips").addEventListener("click", (e) => {
     const chip = e.target.closest(".chip");
     if (!chip) return;
     currentFilter = chip.dataset.filter;
-    document.querySelectorAll(".chip").forEach((c) =>
+    feedLimit = FEED_PAGE;
+    document.querySelectorAll("#chips .chip").forEach((c) =>
       c.classList.toggle("is-active", c === chip)
     );
     renderFeed();
@@ -1597,6 +1763,7 @@ function initFilters() {
     clearTimeout(debounce);
     debounce = setTimeout(() => {
       searchTerm = e.target.value.trim().toLowerCase();
+      feedLimit = FEED_PAGE;
       renderFeed();
     }, 180);
   });
@@ -1747,7 +1914,7 @@ function commentHtml(c) {
   const media = img || link ? `<div class="comment-media">${img}${link}</div>` : "";
   return `
     <article class="comment ${c.parentId ? "is-reply" : ""} ${c.official ? "is-official" : ""}" data-cid="${escapeHtml(c.id)}">
-      <img src="${escapeHtml(c.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'">
+      <img src="${escapeHtml(c.avatar || "assets/brand/favicon-96.png")}" alt="" onerror="this.src='assets/brand/favicon-96.png'">
       <div class="comment-body">
         <div class="comment-head">
           <strong>${escapeHtml(c.name || "Anonimnež")}</strong>${officialBadge}${roleBadge}${bannedBadge}
@@ -2418,7 +2585,7 @@ function renderPortalDashboard() {
   $("dashComments").innerHTML = portalComments.length
     ? portalComments.slice(0, 5).map((c) => `
       <button class="mini-row" type="button" data-goto="comments">
-        <img class="mini-av" src="${escapeHtml(c.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'" />
+        <img class="mini-av" src="${escapeHtml(c.avatar || "assets/brand/favicon-96.png")}" alt="" onerror="this.src='assets/brand/favicon-96.png'" />
         <div class="mini-body">
           <strong>${escapeHtml(c.name || "Uporabnik")}</strong>
           <p>${escapeHtml(c.text || "")}</p>
@@ -2436,7 +2603,7 @@ function renderPortalDashboard() {
         const st = statsForUser(u.id);
         return `
         <button class="mini-row" type="button" data-open-user="${escapeHtml(u.id)}">
-          <img class="mini-av" src="${escapeHtml(u.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'" />
+          <img class="mini-av" src="${escapeHtml(u.avatar || "assets/brand/favicon-96.png")}" alt="" onerror="this.src='assets/brand/favicon-96.png'" />
           <div class="mini-body">
             <strong>${escapeHtml(u.name || "Uporabnik")}</strong>
             <div class="meta">
@@ -2484,7 +2651,7 @@ function portalCommentRow(c) {
     : `<button class="link-btn" type="button" data-open-user="${escapeHtml(c.userId || "")}">${escapeHtml(c.name || "Uporabnik")}</button>`;
   return `
     <div class="c-row ${c.official ? "is-official" : ""}">
-      <img class="c-av" src="${escapeHtml(c.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'" />
+      <img class="c-av" src="${escapeHtml(c.avatar || "assets/brand/favicon-96.png")}" alt="" onerror="this.src='assets/brand/favicon-96.png'" />
       <div class="c-body">
         <div class="c-name">${name}${badge}</div>
         <div class="c-meta">
@@ -2527,7 +2694,7 @@ function renderPortalComments() {
         ${portalCommentRow(c)}
         ${replies.length ? `<div class="c-replies">${replies.map(portalCommentRow).join("")}</div>` : ""}
         <form class="c-reply-form" data-reply-to="${escapeHtml(c.id)}" data-reply-article="${escapeHtml(c.articleId || "")}">
-          <img src="${escapeHtml(profile.avatar)}" alt="" onerror="this.src='assets/mark.png'" />
+          <img src="${escapeHtml(profile.avatar)}" alt="" onerror="this.src='assets/brand/favicon-96.png'" />
           <input class="text-input" type="text" required
                  placeholder="Odgovori kot ${escapeHtml(profile.name)} — ${escapeHtml(profile.role || "Urednik")}…" />
           <button class="btn btn-primary btn-small" type="submit">Odgovori</button>
@@ -2622,7 +2789,7 @@ function userCardHtml(u) {
     <li>
       <button class="user-card ${banned ? "is-banned" : ""}" type="button" data-uid="${escapeHtml(u.id)}">
         <div class="user-card-top">
-          <img src="${escapeHtml(u.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'" />
+          <img src="${escapeHtml(u.avatar || "assets/brand/favicon-96.png")}" alt="" onerror="this.src='assets/brand/favicon-96.png'" />
           <div>
             <strong>${escapeHtml(u.name || "Uporabnik")}</strong>
             ${u.email ? `<span class="u-place">${escapeHtml(u.email)}</span>` : ""}
@@ -2676,7 +2843,7 @@ function openUserDrawer(id) {
   $("userDrawerInner").innerHTML = `
     <div class="drawer-head">
       <div class="drawer-id">
-        <img src="${escapeHtml(u.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'" />
+        <img src="${escapeHtml(u.avatar || "assets/brand/favicon-96.png")}" alt="" onerror="this.src='assets/brand/favicon-96.png'" />
         <div>
           <h2>${escapeHtml(u.name || "Uporabnik")}</h2>
           <p>${ICO("orbit")} Nazadnje ${escapeHtml(relTime(st.last || u.lastSeen))}</p>
@@ -2833,7 +3000,7 @@ function renderPortalProfile() {
         const parent = portalComments.find((c) => c.id === r.parentId);
         return `
         <div class="mini-row">
-          <img class="mini-av" src="${escapeHtml(r.avatar || profile.avatar)}" alt="" onerror="this.src='assets/mark.png'" />
+          <img class="mini-av" src="${escapeHtml(r.avatar || profile.avatar)}" alt="" onerror="this.src='assets/brand/favicon-96.png'" />
           <div class="mini-body">
             <strong>${escapeHtml(parent ? "Odgovor: " + (parent.name || "bralec") : articleTitleById(r.articleId))}</strong>
             <p>${escapeHtml(r.text || "")}</p>
@@ -2852,6 +3019,7 @@ async function init() {
   await syncCategoriesFromCloud();
 
   if (PAGE === "article") {
+    initReadProgress();
     await renderArticlePage();
     initReveal();
     return;
@@ -2886,13 +3054,12 @@ async function init() {
   }
 
   initFilters();
-  renderFeed();
-  initReveal();
-
-  // Takojšen prikaz iz predpomnilnika brskalnika (novice + izbor urednika),
+  // Takojšen prikaz iz predpomnilnika brskalnika (izbor urednika + novice),
   // šele nato tiha posodobitev iz oblaka.
   pickFeatured();
   renderFeatured();
+  renderFeed();
+  initReveal();
   await syncFromCloud();
   await syncCategoriesFromCloud();
   pickFeatured();
