@@ -1090,7 +1090,7 @@ function setFormCats(win, cats) {
   {
     const va = require("./scripts/version-assets.js");
     check("Vse strani kažejo na trenutne odtise slogov in skript (npm run shell)", va.run(true).length === 0);
-    const pages = ["index.html", "novice.html", "clanek.html", "o-strani.html", "prijava.html", "admin.html"];
+    const pages = ["index.html", "novice.html", "clanek.html", "o-strani.html", "prijava.html", "zasebnost.html", "admin.html"];
     check("Vsak lokalni slog in skripta ima ?v= odtis",
       pages.every((f) => {
         const h = fs.readFileSync(path.join(__dirname, f), "utf8");
@@ -1114,6 +1114,143 @@ function setFormCats(win, cats) {
     check("Število komentarjev: ednina, dvojina, množina",
       typeof L === "function" && L(1) === "1 komentar" && L(2) === "2 komentarja" && L(3) === "3 komentarji" &&
       L(5) === "5 komentarjev" && L(101) === "101 komentar" && L(102) === "102 komentarja" && L(111) === "111 komentarjev");
+  }
+
+  // 30. Soglasje za piškotke: Google Analytics se naloži šele po privolitvi
+  {
+    const consentJs = fs.readFileSync(path.join(__dirname, "consent.js"), "utf8");
+    const analyticsJs = fs.readFileSync(path.join(__dirname, "analytics.js"), "utf8");
+    const page = async (stored) => {
+      const dom = new JSDOM(fs.readFileSync(path.join(__dirname, "index.html"), "utf8"),
+        { url: "https://astronomskiutrinek.top/", runScripts: "outside-only" });
+      const w = dom.window;
+      if (stored) w.localStorage.setItem("au-consent-v1", JSON.stringify(stored));
+      w.FIREBASE_CONFIG = { measurementId: "G-TEST123" };
+      w.eval(consentJs);
+      w.eval(analyticsJs);
+      await tick(30);
+      return w;
+    };
+    const gtm = (w) => !!w.document.querySelector('script[src*="googletagmanager.com"]');
+    const box = (w) => w.document.getElementById("consentBox");
+
+    const w1 = await page(null);
+    check("Pasica za piškotke se pokaže ob prvem obisku", !!box(w1) && box(w1).classList.contains("is-open"));
+    check("Brez privolitve se Google Analytics ne naloži", !gtm(w1) && !w1.gtag);
+    const deny = box(w1).querySelector('[data-consent="deny"]');
+    const allow = box(w1).querySelector('[data-consent="allow"]');
+    check("Zavrni in Dovoli sta enakovredna gumba", deny.className === allow.className);
+    deny.click();
+    const saved = JSON.parse(w1.localStorage.getItem("au-consent-v1") || "{}");
+    check("Zavrnitev se shrani in pasica izgine", saved.analytics === false && !box(w1).classList.contains("is-open"));
+    check("Po zavrnitvi še vedno ni Google Analytics", !gtm(w1));
+    w1.document.querySelector("footer [data-consent-open]").click();
+    check("Povezava v nogi znova odpre nastavitve in pokaže trenutno izbiro",
+      box(w1).classList.contains("is-open") && deny.getAttribute("aria-pressed") === "true" &&
+      /zavrnjena/.test(w1.document.getElementById("consentState").textContent));
+    allow.click();
+    check("Po privolitvi se Google Analytics naloži", gtm(w1) && typeof w1.gtag === "function");
+    w1.document.cookie = "_ga=GA1.1.123; path=/";
+    w1.document.querySelector("footer [data-consent-open]").click();
+    deny.click();
+    check("Preklic privolitve izklopi statistiko in pobriše piškotek _ga",
+      w1["ga-disable-G-TEST123"] === true && !/_ga=/.test(w1.document.cookie));
+
+    const w2 = await page({ v: 1, analytics: true, at: Date.now() });
+    check("Shranjena privolitev: brez pasice, statistika se naloži takoj", gtm(w2) && !(box(w2) && box(w2).classList.contains("is-open")));
+    const w3 = await page({ v: 1, analytics: true, at: Date.now() - 400 * 24 * 3600 * 1000 });
+    check("Po 12 mesecih vprašamo znova (stara privolitev ne velja)", !gtm(w3) && box(w3).classList.contains("is-open"));
+  }
+
+  // 31. Stran o zasebnosti in povezave nanjo
+  {
+    const pub = ["index.html", "novice.html", "clanek.html", "o-strani.html", "prijava.html", "zasebnost.html"];
+    const src = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
+    check("Vsaka javna stran ima v nogi povezavo na zasebnost in nastavitve piškotkov",
+      pub.every((f) => /href="zasebnost\.html"/.test(src(f)) && /data-consent-open/.test(src(f))));
+    check("consent.js se naloži pred analytics.js na vseh javnih straneh",
+      pub.every((f) => { const h = src(f); const c = h.indexOf('src="consent.js'); const a = h.indexOf('src="analytics.js'); return c > 0 && a > c; }));
+    const z = src("zasebnost.html");
+    check("Politika zasebnosti navaja upravljavca, pravice, obdelovalce, piškotke in pritožbo pri IP RS",
+      /id="upravljavec"/.test(z) && /id="pravice"/.test(z) && /id="obdelovalci"/.test(z) && /id="piskotki"/.test(z) &&
+      /Informacijskem pooblaščencu/.test(z) && /_ga/.test(z) && /au-consent-v1/.test(z));
+    check("Politika ima kanoničen naslov /zasebnost", /rel="canonical" href="https:\/\/astronomskiutrinek\.top\/zasebnost"/.test(z));
+    check("Obrazec za komentar opozori, da je komentar javen", /class="composer-note"[^>]*>Komentar bo javen/.test(src("clanek.html")));
+    check("Registracija opozori na starost in zasebnost", /star vsaj 15 let/.test(src("prijava.html")) && /zasebnost\.html/.test(src("prijava.html")));
+    check("Zemljevid strani vsebuje /zasebnost", /\/zasebnost<\/loc>/.test(require("./api/sitemap.js").urlset([])));
+  }
+
+  // 32. Tvoji podatki: izvoz in samopostrežni izbris računa
+  {
+    const reader = { id: "u-bralec1", name: "Ana Bralka", email: "ana@example.com", avatar: "", provider: "local" };
+    const mkFB = (failDelete) => {
+      const fb = makeFB();
+      fb.comments = {
+        "cloud-1": {
+          c1: { id: "c1", userId: reader.id, name: reader.name, text: "Moj komentar", date: "2026-12-01T10:00:00Z" },
+          c2: { id: "c2", userId: "u-drug", name: "Bor", text: "Odgovor Ani", parentId: "c1", date: "2026-12-01T11:00:00Z" },
+          c3: { id: "c3", userId: "u-drug", name: "Bor", text: "Samostojen komentar", date: "2026-12-01T12:00:00Z" }
+        },
+        "cloud-2": { c4: { id: "c4", userId: reader.id, name: reader.name, text: "Še eden", date: "2026-12-02T10:00:00Z" } }
+      };
+      fb.users = { [reader.id]: { ...reader }, "u-drug": { id: "u-drug", name: "Bor", email: "bor@example.com" } };
+      if (failDelete) fb.deleteUser = async () => { throw new Error("Firebase HTTP 401"); };
+      return fb;
+    };
+    const storage = {
+      local: {
+        "astronomski-utrinek-user": JSON.stringify(reader),
+        "astronomski-utrinek-users-v1": JSON.stringify([{ ...reader, pass: "hash" }]),
+        "astronomski-utrinek-comments-v1": JSON.stringify({ "cloud-1": [{ id: "c1", userId: reader.id, text: "Moj komentar" }, { id: "c3", userId: "u-drug", text: "Samostojen komentar" }] })
+      }
+    };
+
+    const fbA = mkFB(false);
+    const wA = boot("prijava.html", "http://localhost/prijava.html", { FB: fbA, storage, nav: { url: "" } });
+    await tick(80);
+    const dA = wA.document;
+    check("Profil prikaže razdelek »Tvoji podatki«", !dA.getElementById("authUser").classList.contains("hidden") && !!dA.getElementById("tvoji-podatki"));
+    const data = await wA.exportMyData();
+    check("Izvoz vsebuje profil in vse tvoje komentarje (ne tujih)",
+      data.profil.eposta === reader.email && data.komentarji.length === 2 && data.komentarji.every((c) => c.besedilo !== "Odgovor Ani"));
+    dA.getElementById("deleteAccountBtn").click();
+    check("Izbris najprej zahteva potrditev", !dA.getElementById("deleteConfirm").classList.contains("hidden") &&
+      dA.getElementById("deleteAccountBtn").getAttribute("aria-expanded") === "true" && !!fbA.users[reader.id]);
+    dA.getElementById("deleteAccountConfirm").click();
+    await tick(120);
+    const left = Object.values(fbA.comments).flatMap((l) => Object.values(l));
+    check("Izbris odstrani tvoje komentarje in odgovore nanje, tuje pusti",
+      !left.some((c) => c.userId === reader.id) && !left.some((c) => c.id === "c2") && left.some((c) => c.id === "c3"));
+    check("Izbris odstrani profil iz baze", !fbA.users[reader.id] && !!fbA.users["u-drug"]);
+    const st = dumpStorage(wA).local;
+    check("Izbris odjavi in pozabi profil ter komentarje v tem brskalniku",
+      !st["astronomski-utrinek-user"] && !/u-bralec1/.test(st["astronomski-utrinek-users-v1"] || "") &&
+      !/u-bralec1/.test(st["astronomski-utrinek-comments-v1"] || ""));
+    check("Po izbrisu se pokaže potrditev in obrazec za prijavo",
+      !dA.getElementById("authNotice").classList.contains("hidden") && /izbrisan, prav tako vsi tvoji komentarji \(2\)/.test(dA.getElementById("authNotice").textContent) &&
+      !dA.getElementById("authGuest").classList.contains("hidden"));
+
+    const fbC = mkFB(false);
+    fbC.loadAllComments = async () => { throw new Error("offline"); };
+    const wC = boot("prijava.html", "http://localhost/prijava.html", { FB: fbC, storage, nav: { url: "" } });
+    await tick(80);
+    wC.document.getElementById("deleteAccountBtn").click();
+    wC.document.getElementById("deleteAccountConfirm").click();
+    await tick(120);
+    check("Brez povezave z bazo račun ostane (izbris lahko ponoviš) in pove zakaj",
+      !!fbC.users[reader.id] && !!dumpStorage(wC).local["astronomski-utrinek-user"] &&
+      /ni izbrisan/.test(wC.document.getElementById("dataStatus").textContent) &&
+      !wC.document.getElementById("authUser").classList.contains("hidden"));
+
+    const fbB = mkFB(true);
+    const wB = boot("prijava.html", "http://localhost/prijava.html", { FB: fbB, storage, nav: { url: "" } });
+    await tick(80);
+    wB.document.getElementById("deleteAccountBtn").click();
+    wB.document.getElementById("deleteAccountConfirm").click();
+    await tick(120);
+    const tomb = fbB.users[reader.id] || {};
+    check("Če baza izbrisa ne dovoli, zapis prepišemo brez e-pošte in slike",
+      tomb.deleted === true && !tomb.email && !tomb.avatar && tomb.name === "Izbrisan račun");
   }
 
   console.log(`\nRezultat: ${pass} opravljenih, ${fail} neuspešnih`);

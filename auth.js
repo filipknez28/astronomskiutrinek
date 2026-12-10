@@ -151,6 +151,23 @@
     }
   }
 
+  /* Izbris računa (pravica do izbrisa): pozabi profil v tem brskalniku in odjavi.
+     Pri Google računu poskusi izbrisati tudi uporabnika v Firebase Auth. */
+  async function deleteSelf() {
+    const sess = current();
+    if (!sess) throw new Error("Nisi prijavljen.");
+    let authDeleted = sess.provider !== "google";
+    if (sess.provider === "google" && global.firebase && global.firebase.auth) {
+      try {
+        const cu = global.firebase.auth().currentUser;
+        if (cu && cu.uid === sess.id) { await cu.delete(); authDeleted = true; }
+      } catch (e) { authDeleted = false; }
+    }
+    saveUsers(loadUsers().filter((u) => u.id !== sess.id && u.email !== sess.email));
+    logout();
+    return { authDeleted };
+  }
+
   function googleReady() {
     const cfg = global.FIREBASE_CONFIG || {};
     return !!(cfg.apiKey && cfg.authDomain && cfg.projectId);
@@ -249,7 +266,7 @@
     } catch (e) { /* ignore */ }
   }
 
-  global.AUAuth = { current, register, login, logout, loginGoogle, googleReady, updateAvatar, updateName, isEditor, isCurrentEditor, editorEmails };
+  global.AUAuth = { current, register, login, logout, loginGoogle, googleReady, updateAvatar, updateName, deleteSelf, isEditor, isCurrentEditor, editorEmails };
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watchFirebaseAuth);
     else watchFirebaseAuth();

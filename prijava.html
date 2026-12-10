@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="css/fonts.css?v=62b3d1e244" />
   <link rel="stylesheet" href="css/tokens.css?v=8556ba0df8" />
   <link rel="stylesheet" href="css/base.css?v=894d2dec24" />
-  <link rel="stylesheet" href="css/site.css?v=0b9e2c7ce7" />
+  <link rel="stylesheet" href="css/site.css?v=73d9a5b22e" />
 </head>
 <body data-page="auth">
 <!-- shell:header -->
@@ -68,6 +68,7 @@
         <p class="section-kicker">Račun</p>
         <h1>Prijava</h1>
         <p class="modal-sub">Ustvari profil za komentarje. Prijavi se lahko tudi z Google računom.</p>
+        <p class="auth-notice hidden" id="authNotice" role="status"></p>
 
         <div class="auth-tabs">
           <button type="button" class="chip is-active" data-auth-tab="login">Prijava</button>
@@ -101,6 +102,7 @@
           Nadaljuj z Google
         </button>
         <p id="authError" class="error hidden"></p>
+        <p class="auth-note">Račun potrebuješ za komentiranje. Ime in slika bosta vidna ob tvojih komentarjih, e-pošte ne objavimo. Račun lahko ustvariš, če si star vsaj 15 let. <a href="zasebnost.html#podatki">Kako ravnamo s podatki</a></p>
       </section>
 
       <section id="authUser" class="auth-card hidden">
@@ -125,6 +127,23 @@
           <a class="btn btn-ghost" href="index.html">K novicam</a>
           <button class="btn btn-danger-ghost" id="logoutBtn" type="button">Odjava</button>
         </div>
+
+        <section class="data-panel" id="tvoji-podatki" aria-labelledby="dataTitle">
+          <h2 id="dataTitle">Tvoji podatki</h2>
+          <p>Prenesi kopijo profila in komentarjev ali izbriši račun skupaj z vsemi komentarji. <a href="zasebnost.html">Zasebnost in piškotki</a></p>
+          <div class="data-actions">
+            <button class="btn btn-small" id="exportDataBtn" type="button">Prenesi moje podatke</button>
+            <button class="btn btn-small btn-danger-ghost" id="deleteAccountBtn" type="button" aria-expanded="false" aria-controls="deleteConfirm">Izbriši račun</button>
+          </div>
+          <div class="delete-confirm hidden" id="deleteConfirm">
+            <p><strong>Res izbrišem tvoj račun?</strong> Odstranili bomo profil in vse tvoje komentarje, tudi iz baze. Tega ni mogoče razveljaviti.</p>
+            <div class="data-actions">
+              <button class="btn btn-small btn-danger" id="deleteAccountConfirm" type="button">Da, izbriši račun</button>
+              <button class="btn btn-small btn-ghost" id="deleteAccountCancel" type="button">Prekliči</button>
+            </div>
+          </div>
+          <p class="data-status" id="dataStatus" role="status" aria-live="polite"></p>
+        </section>
       </section>
     </div>
   </main>
@@ -156,6 +175,8 @@
         <li><a href="novice.html">Vse novice</a></li>
         <li><a href="o-strani.html">O strani</a></li>
         <li><a href="prijava.html">Prijava</a></li>
+        <li><a href="zasebnost.html">Zasebnost in piškotki</a></li>
+        <li><button type="button" class="footer-link-btn" data-consent-open>Nastavitve piškotkov</button></li>
       </ul>
     </nav>
     <div class="footer-col">
@@ -172,7 +193,8 @@
 <!-- /shell:footer -->
 
   <script src="firebase-config.js?v=77c298e76a"></script>
-  <script src="analytics.js?v=2af1683433"></script>
+  <script src="consent.js?v=15855d568c"></script>
+  <script src="analytics.js?v=c683b686d6"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script>
@@ -185,8 +207,8 @@
   </script>
   <script src="firebase.js?v=89e9a0731b"></script>
   <script src="editor.js?v=9e3da92a80"></script>
-  <script src="auth.js?v=cbbf316433"></script>
+  <script src="auth.js?v=0ce5e1724c"></script>
   <script src="icons.js?v=f1f20496da"></script>
-  <script src="app.js?v=7113fdc6aa"></script>
+  <script src="app.js?v=61ad874852"></script>
 </body>
 </html>

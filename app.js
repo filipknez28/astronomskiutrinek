@@ -1540,6 +1540,108 @@ function initCommentExtras() {
   }
 }
 
+/* ---------- Tvoji podatki: izvoz in izbris računa (GDPR čl. 15, 17, 20) ---------- */
+function localCommentsByUser(userId) {
+  try {
+    const all = JSON.parse(localStorage.getItem(COMMENTS_KEY) || "{}");
+    const out = [];
+    Object.entries(all).forEach(([articleId, list]) => {
+      (Array.isArray(list) ? list : []).forEach((c) => {
+        if (c && c.userId === userId) out.push({ ...c, articleId });
+      });
+    });
+    return out;
+  } catch (e) { return []; }
+}
+
+/* Vsi komentarji uporabnika: iz oblaka (če je dosegljiv) in iz tega brskalnika.
+   strict: napaka pri branju iz oblaka se ne skrije (za izbris računa). */
+async function commentsByUser(userId, strict) {
+  const map = new Map();
+  if (fbReady() && FB.loadAllComments) {
+    try {
+      (await FB.loadAllComments()).forEach((c) => {
+        if (c.userId === userId) map.set(c.articleId + "/" + c.id, c);
+      });
+    } catch (e) {
+      if (strict) throw e; // brez povezave: pri izvozu samo lokalni
+    }
+  }
+  localCommentsByUser(userId).forEach((c) => {
+    const k = c.articleId + "/" + c.id;
+    if (!map.has(k)) map.set(k, c);
+  });
+  return [...map.values()];
+}
+
+async function exportMyData() {
+  const u = currentUser();
+  if (!u) throw new Error("Nisi prijavljen.");
+  const comments = await commentsByUser(u.id);
+  const data = {
+    stran: "Astronomski Utrinek (astronomskiutrinek.top)",
+    izvozeno: new Date().toISOString(),
+    profil: { id: u.id, ime: u.name || "", eposta: u.email || "", slika: u.avatar || "", prijava: u.provider || "local" },
+    komentarji: comments.map((c) => ({
+      clanek: c.articleId, id: c.id, besedilo: c.text || "", slika: c.image || "",
+      povezava: c.link || "", odgovorNa: c.parentId || "", objavljeno: c.date || "", urejeno: c.editedAt || ""
+    }))
+  };
+  const json = JSON.stringify(data, null, 2);
+  if (typeof Blob !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL) {
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "astronomski-utrinek-moji-podatki.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return data;
+}
+
+async function deleteMyAccount() {
+  const u = currentUser();
+  if (!u) throw new Error("Nisi prijavljen.");
+  const offline = () => new Error("Povezava z bazo ni uspela, zato račun ni izbrisan. Preveri povezavo in poskusi znova.");
+
+  let mine;
+  try { mine = await commentsByUser(u.id, true); } catch (e) { throw offline(); }
+  const mineIds = new Set(mine.map((c) => c.id));
+
+  // Najprej oblak: če ne uspe, račun ostane in izbris lahko ponoviš.
+  if (fbReady()) {
+    try {
+      let replies = [];
+      if (FB.loadAllComments && mineIds.size) {
+        replies = (await FB.loadAllComments()).filter((c) => mineIds.has(c.parentId) && c.userId !== u.id);
+      }
+      for (const c of mine.concat(replies)) if (FB.deleteComment) await FB.deleteComment(c.articleId, c.id);
+    } catch (e) { throw offline(); }
+    try {
+      if (FB.deleteUser) await FB.deleteUser(u.id);
+    } catch (e) {
+      // Lasten profil nima prijave v Firebase: zapis prepišemo, da ne ostanejo e-pošta in slika.
+      try { if (FB.saveUser) await FB.saveUser({ id: u.id, name: "Izbrisan račun", deleted: true, deletedAt: Date.now() }); }
+      catch (err) { throw offline(); }
+    }
+  }
+
+  // Nato ta brskalnik: tvoji komentarji in odgovori nanje.
+  try {
+    const all = JSON.parse(localStorage.getItem(COMMENTS_KEY) || "{}");
+    Object.keys(all).forEach((articleId) => {
+      if (!Array.isArray(all[articleId])) return;
+      all[articleId] = all[articleId].filter((c) => c && c.userId !== u.id && !mineIds.has(c.parentId));
+    });
+    localStorage.setItem(COMMENTS_KEY, JSON.stringify(all));
+  } catch (e) { /* ignore */ }
+
+  const res = await AUAuth.deleteSelf();
+  return { comments: mine.length, authDeleted: res.authDeleted };
+}
+
 function initAuthPage() {
   if (PAGE !== "auth") return;
   const showErr = (msg) => {
@@ -1658,6 +1760,60 @@ function initAuthPage() {
     });
   }
   if ($("logoutBtn")) $("logoutBtn").addEventListener("click", () => { AUAuth.logout(); paint(); });
+
+  const dataStatus = (msg, isErr) => {
+    if (!$("dataStatus")) return;
+    $("dataStatus").textContent = msg || "";
+    $("dataStatus").classList.toggle("is-error", !!isErr);
+  };
+  const showConfirm = (on) => {
+    if ($("deleteConfirm")) $("deleteConfirm").classList.toggle("hidden", !on);
+    if ($("deleteAccountBtn")) $("deleteAccountBtn").setAttribute("aria-expanded", on ? "true" : "false");
+  };
+  if ($("exportDataBtn")) {
+    $("exportDataBtn").addEventListener("click", async () => {
+      $("exportDataBtn").disabled = true;
+      dataStatus("Pripravljam kopijo …");
+      try {
+        const d = await exportMyData();
+        dataStatus("Prenos je pripravljen: profil in " + commentsLabel(d.komentarji.length) + ".");
+      } catch (err) { dataStatus(err.message, true); }
+      $("exportDataBtn").disabled = false;
+    });
+  }
+  if ($("deleteAccountBtn")) {
+    $("deleteAccountBtn").addEventListener("click", () => {
+      const open = $("deleteConfirm") && $("deleteConfirm").classList.contains("hidden");
+      showConfirm(open);
+      if (open && $("deleteAccountCancel")) $("deleteAccountCancel").focus();
+    });
+  }
+  if ($("deleteAccountCancel")) {
+    $("deleteAccountCancel").addEventListener("click", () => {
+      showConfirm(false);
+      if ($("deleteAccountBtn")) $("deleteAccountBtn").focus();
+    });
+  }
+  if ($("deleteAccountConfirm")) {
+    $("deleteAccountConfirm").addEventListener("click", async () => {
+      const btn = $("deleteAccountConfirm");
+      btn.disabled = true;
+      dataStatus("Brišem račun …");
+      try {
+        const r = await deleteMyAccount();
+        showConfirm(false);
+        dataStatus("");
+        const parts = [r.comments ? "Račun je izbrisan, prav tako vsi tvoji komentarji (" + r.comments + ")." : "Račun je izbrisan."];
+        if (!r.authDeleted) parts.push("Zapis o prijavi z Googlom izbrišemo na tvojo zahtevo: piši uredništvu (naslov je v nogi strani).");
+        if ($("authNotice")) {
+          $("authNotice").textContent = parts.join(" ");
+          $("authNotice").classList.remove("hidden");
+        }
+        paint();
+      } catch (err) { dataStatus(err.message, true); }
+      btn.disabled = false;
+    });
+  }
   paint();
 }
 

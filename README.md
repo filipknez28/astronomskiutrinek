@@ -14,6 +14,15 @@ Slovenske novice o vesolju, planetih, raketah in opazovanju neba. Statična stra
   (`prijava.html`, lasten profil ali Google).
 - Novice se ob osvežitvi izrišejo takoj iz predpomnilnika brskalnika, oblak jih
   posodobi v ozadju.
+- **Zasebnost in piškotki** (`zasebnost.html`, `/zasebnost`): politika zasebnosti
+  (upravljavec, podatki, pravne podlage, obdelovalci, hramba, piškotki, pravice).
+  Ko se spremeni način dela s podatki (nov ponudnik, nov piškotek), posodobi to stran
+  in datum na vrhu.
+- **Soglasje** (`consent.js`): pasica ob prvem obisku, enakovredna gumba Zavrni in
+  Dovoli statistiko, izbira v `localStorage` (`au-consent-v1`) za 12 mesecev.
+  V nogi je »Nastavitve piškotkov« za spremembo ali preklic.
+- **Tvoji podatki** (v profilu na `prijava.html`): bralec prenese kopijo profila in
+  komentarjev (JSON) ali sam izbriše račun skupaj z vsemi komentarji.
 
 ## Uredništvo (`/admin`)
 
@@ -48,7 +57,7 @@ Google računa.
 | `/site/profile`, `/site/categories` | uredniški podpis, rubrike (`items`, `navHidden` = skrite iz glave, `updatedAt`) | vsi | urednik, admin |
 | `/comments/{articleId}/{id}` | komentarji in odgovori | vsi | vsi (uradni odgovor samo uredništvo) |
 | `/roles/{userId}` | `role`, `bannedUntil` | vsi | lastnik |
-| `/users/{id}` | profili bralcev (brez gesel) | urednik, admin | bralec ustvari/posodobi, briše lastnik |
+| `/users/{id}` | profili bralcev (brez gesel) | urednik, admin | bralec ustvari/posodobi; izbriše urednik ali lastnik Google računa (`auth.uid`) |
 | `/media/{id}` | knjižnica slik | urednik, admin | urednik, admin |
 | `/stats/views/{id}`, `/stats/daily/{YYYY-MM-DD}` | ogledi | urednik, admin | vsi, samo +1 |
 
@@ -85,7 +94,10 @@ Znane omejitve (zaradi statične strani brez strežnika):
 1. **Authentication → Sign-in method → Google**: vklopi ponudnika.
 2. **Authentication → Settings → Authorized domains**: dodaj `astronomskiutrinek.top`
    (in `www.`, če ga uporabljaš).
-3. Analytics (`G-MC6BYYG33W`) se naloži prek `analytics.js` na javnih straneh.
+3. Analytics (`G-MC6BYYG33W`) se naloži prek `analytics.js` **šele po privolitvi**
+   (`consent.js`). Brez nje ni zahteve na googletagmanager.com in ni piškotkov `_ga`.
+4. V Google Analytics (Skrbnik → Zbiranje in hramba podatkov) nastavi hrambo podatkov
+   na 2 ali 14 mesecev; politika navaja največ 14 mesecev.
 
 ## SEO
 
@@ -139,7 +151,8 @@ s tremi črtami, odvisno od tega, ali gredo v prostor (ne le od širine zaslona)
 
 ## Struktura
 
-- `index.html`, `novice.html`, `clanek.html`, `o-strani.html`, `prijava.html`: javne strani
+- `index.html`, `novice.html`, `clanek.html`, `o-strani.html`, `prijava.html`, `zasebnost.html`: javne strani
+- `consent.js`, `analytics.js`: soglasje za piškotke in Google Analytics
 - `admin.html`, `admin.js`, `css/admin.css`: uredništvo (javni obiskovalci ga ne nalagajo)
 - `app.js`: skupna logika (članki, rubrike, komentarji, vloge, štetje ogledov)
 - `auth.js`: profili bralcev in Google prijava

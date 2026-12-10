@@ -5,13 +5,14 @@ const seo = require("../lib/seo");
 const STATIC_PAGES = [
   { path: "/", changefreq: "daily", priority: "1.0" },
   { path: "/novice", changefreq: "daily", priority: "0.9" },
-  { path: "/o-strani", changefreq: "monthly", priority: "0.5" }
+  { path: "/o-strani", changefreq: "monthly", priority: "0.5" },
+  { path: "/zasebnost", changefreq: "yearly", priority: "0.2" }
 ];
 
 function urlset(articles) {
   const latest = articles[0] ? seo.modifiedIso(articles[0]) : null;
   const rows = STATIC_PAGES.map((p) => `  <url>
-    <loc>${seo.SITE}${p.path}</loc>${latest && p.path !== "/o-strani" ? `\n    <lastmod>${latest}</lastmod>` : ""}
+    <loc>${seo.SITE}${p.path}</loc>${latest && p.changefreq === "daily" ? `\n    <lastmod>${latest}</lastmod>` : ""}
     <changefreq>${p.changefreq}</changefreq>
     <priority>${p.priority}</priority>
   </url>`);

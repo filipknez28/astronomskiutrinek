@@ -32,7 +32,7 @@
     "users": {
       ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'filip.knez28@gmail.com' || auth.token.email == 'filip.knez@gmail.com' || root.child('roles').child(auth.uid).child('role').val() == 'admin')",
       "$uid": {
-        ".write": "newData.exists() || (auth != null && auth.token.email_verified == true && (auth.token.email == 'filip.knez28@gmail.com' || auth.token.email == 'filip.knez@gmail.com'))",
+        ".write": "newData.exists() || (auth != null && auth.uid == $uid) || (auth != null && auth.token.email_verified == true && (auth.token.email == 'filip.knez28@gmail.com' || auth.token.email == 'filip.knez@gmail.com'))",
         ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 80",
         "pass": { ".validate": false },
         "avatar": { ".validate": "newData.isString() && newData.val().length <= 400000" }
