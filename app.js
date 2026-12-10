@@ -1306,17 +1306,40 @@ function commentHtml(c) {
     </article>`;
 }
 
+/* Zapis komentarja v oblak. Če ga baza zavrne (potekla prijava, blokada),
+   se lokalna sprememba razveljavi in bralec izve, kaj se je zgodilo. */
+function commentNotice(msg) {
+  const el = $("commentStatus");
+  if (!el) return;
+  el.textContent = msg || "";
+  el.classList.toggle("hidden", !msg);
+}
+async function cloudComment(action, onFail) {
+  if (!fbReady()) return true;
+  try { await action(); commentNotice(""); return true; }
+  catch (e) {
+    if (onFail) onFail();
+    commentNotice("Sprememba ni bila shranjena. Prijavi se znova in poskusi še enkrat.");
+    return false;
+  }
+}
+
 function attachCommentEvents(c) {
   const root = document.querySelector(`.comment[data-cid="${c.id}"]`);
   if (!root) return;
   const del = root.querySelector(`[data-delete="${c.id}"]`);
   if (del) del.addEventListener("click", async () => {
     if (!confirm("Ali res želite izbrisati ta komentar?")) return;
-    const list = loadLocalComments(currentArticleId).filter((x) => x.id !== c.id);
-    saveLocalComments(currentArticleId, list);
+    const articleId = currentArticleId;
+    const prev = loadLocalComments(articleId);
+    const list = prev.filter((x) => x.id !== c.id);
+    saveLocalComments(articleId, list);
     renderCommentList(list);
-    if (fbReady() && FB.deleteComment) {
-      try { await FB.deleteComment(currentArticleId, c.id); } catch (e) { /* ignore */ }
+    if (FB.deleteComment) {
+      await cloudComment(() => FB.deleteComment(articleId, c.id), () => {
+        saveLocalComments(articleId, prev);
+        renderCommentList(prev);
+      });
     }
   });
   const edit = root.querySelector(`[data-edit="${c.id}"]`);
@@ -1344,12 +1367,18 @@ function startEditComment(c) {
   $("editSave-" + c.id).addEventListener("click", async () => {
     const t = area.value.trim();
     if (!t) return;
-    c.text = t;
-    c.editedAt = new Date().toISOString();
-    const list = loadLocalComments(currentArticleId).map((x) => (x.id === c.id ? c : x));
-    saveLocalComments(currentArticleId, list);
+    const articleId = currentArticleId;
+    const prev = loadLocalComments(articleId);
+    const next = { ...c, text: t, editedAt: new Date().toISOString() };
+    const list = prev.map((x) => (x.id === c.id ? next : x));
+    saveLocalComments(articleId, list);
     renderCommentList(list);
-    if (fbReady() && FB.saveComment) { try { await FB.saveComment(currentArticleId, c); } catch (e) { /* ignore */ } }
+    if (FB.saveComment) {
+      await cloudComment(() => FB.saveComment(articleId, next), () => {
+        saveLocalComments(articleId, prev);
+        renderCommentList(prev);
+      });
+    }
   });
   $("editCancel-" + c.id).addEventListener("click", () => renderCommentList(loadLocalComments(currentArticleId)));
 }
@@ -1391,10 +1420,17 @@ function toggleReplyForm(c) {
       text: t,
       date: new Date().toISOString()
     };
-    const list = loadLocalComments(currentArticleId).concat(reply);
-    saveLocalComments(currentArticleId, list);
+    const articleId = currentArticleId;
+    const list = loadLocalComments(articleId).concat(reply);
+    saveLocalComments(articleId, list);
     renderCommentList(list);
-    if (fbReady() && FB.saveComment) { try { await FB.saveComment(currentArticleId, reply); } catch (e) { /* ignore */ } }
+    if (FB.saveComment) {
+      await cloudComment(() => FB.saveComment(articleId, reply), () => {
+        const back = loadLocalComments(articleId).filter((x) => x.id !== reply.id);
+        saveLocalComments(articleId, back);
+        renderCommentList(back);
+      });
+    }
   });
   $("replyCancel-" + c.id).addEventListener("click", () => { wrap.innerHTML = ""; });
 }
@@ -1427,6 +1463,8 @@ function paintCommentsGate() {
   paintOfficialToggle();
   const u = currentUser();
   const banned = currentUserBanned();
+  // Prijavljen bralec: prijavno knjižnico naložimo vnaprej, da je objava takojšnja.
+  if (u && fbReady() && FB.ensureAuthSdk) FB.ensureAuthSdk();
   if ($("commentForm")) {
     $("commentForm").classList.toggle("hidden", !u || banned);
   }
@@ -1478,16 +1516,22 @@ async function initComments(articleId) {
         link: safeUrl($("commentLink") ? $("commentLink").value : ""),
         date: new Date().toISOString()
       };
-      const next = loadLocalComments(currentArticleId).concat(comment);
-      saveLocalComments(currentArticleId, next);
+      const articleId = currentArticleId;
+      const next = loadLocalComments(articleId).concat(comment);
+      saveLocalComments(articleId, next);
       renderCommentList(next);
       $("commentText").value = "";
       if ($("commentImage")) $("commentImage").value = "";
       if ($("commentLink")) $("commentLink").value = "";
       if ($("commentExtras")) $("commentExtras").classList.add("hidden");
       if ($("toggleExtras")) $("toggleExtras").classList.remove("is-on");
-      if (fbReady() && FB.saveComment) {
-        try { await FB.saveComment(currentArticleId, comment); } catch (err) { /* ignore */ }
+      if (FB.saveComment) {
+        await cloudComment(() => FB.saveComment(articleId, comment), () => {
+          const back = loadLocalComments(articleId).filter((x) => x.id !== comment.id);
+          saveLocalComments(articleId, back);
+          renderCommentList(back);
+          if (!$("commentText").value) $("commentText").value = comment.text;
+        });
       }
     });
   }
@@ -1612,12 +1656,10 @@ async function deleteMyAccount() {
 
   // Najprej oblak: če ne uspe, račun ostane in izbris lahko ponoviš.
   if (fbReady()) {
+    // Odgovori drugih bralcev so njihovi podatki: ostanejo v bazi, a se brez
+    // izvirnega komentarja ne prikažejo več.
     try {
-      let replies = [];
-      if (FB.loadAllComments && mineIds.size) {
-        replies = (await FB.loadAllComments()).filter((c) => mineIds.has(c.parentId) && c.userId !== u.id);
-      }
-      for (const c of mine.concat(replies)) if (FB.deleteComment) await FB.deleteComment(c.articleId, c.id);
+      for (const c of mine) if (FB.deleteComment) await FB.deleteComment(c.articleId, c.id);
     } catch (e) { throw offline(); }
     try {
       if (FB.deleteUser) await FB.deleteUser(u.id);
@@ -1680,6 +1722,18 @@ function initAuthPage() {
         await AUAuth.login($("loginEmail").value, $("loginPass").value);
         showErr("");
         paint();
+      } catch (err) { showErr(err.message); }
+    });
+  }
+  if ($("forgotBtn")) {
+    $("forgotBtn").addEventListener("click", async () => {
+      try {
+        await AUAuth.resetPassword($("loginEmail") ? $("loginEmail").value : "");
+        showErr("");
+        if ($("authNotice")) {
+          $("authNotice").textContent = "Če račun s tem e-naslovom obstaja, smo ti poslali povezavo za novo geslo.";
+          $("authNotice").classList.remove("hidden");
+        }
       } catch (err) { showErr(err.message); }
     });
   }
@@ -1804,7 +1858,7 @@ function initAuthPage() {
         showConfirm(false);
         dataStatus("");
         const parts = [r.comments ? "Račun je izbrisan, prav tako vsi tvoji komentarji (" + r.comments + ")." : "Račun je izbrisan."];
-        if (!r.authDeleted) parts.push("Zapis o prijavi z Googlom izbrišemo na tvojo zahtevo: piši uredništvu (naslov je v nogi strani).");
+        if (!r.authDeleted) parts.push("Zapis o prijavi izbrišemo na tvojo zahtevo: piši uredništvu (naslov je v nogi strani).");
         if ($("authNotice")) {
           $("authNotice").textContent = parts.join(" ");
           $("authNotice").classList.remove("hidden");

@@ -44,7 +44,11 @@
   function current() {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      const sess = raw ? JSON.parse(raw) : null;
+      // Stari lokalni profili (brez prijave v Firebase) ne morejo več pisati v bazo:
+      // ob naslednji prijavi z istim e-naslovom in geslom se samodejno prenesejo.
+      if (sess && sess.provider === "local" && googleReady()) return null;
+      return sess;
     } catch (e) { return null; }
   }
   function setSession(user) {
@@ -59,10 +63,68 @@
     global.dispatchEvent(new CustomEvent("au-auth"));
   }
 
+  /* Firebase Auth (e-pošta in geslo, Google). Brez konfiguracije (razvoj, testi)
+     ostane star način: profil samo v tem brskalniku. */
+  let busy = false;
+  async function authApi() {
+    if (!googleReady()) return null;
+    let fb = global.firebase;
+    if ((!fb || !fb.auth) && global.FB && global.FB.ensureAuthSdk) fb = await global.FB.ensureAuthSdk();
+    if (!fb || !fb.auth || !fb.apps || !fb.apps.length) {
+      throw new Error("Prijavna storitev se ni naložila. Preveri povezavo in osveži stran.");
+    }
+    const a = fb.auth();
+    try { a.languageCode = "sl"; } catch (e) { /* ignore */ }
+    return a;
+  }
+
+  function friendlyPasswordError(err) {
+    const code = String((err && err.code) || "");
+    if (/email-already-in-use/.test(code)) return "Ta e-pošta je že zasedena. Prijavi se ali ponastavi geslo.";
+    if (/weak-password/.test(code)) return "Geslo mora imeti vsaj 6 znakov.";
+    if (/invalid-email/.test(code)) return "E-poštni naslov ni veljaven.";
+    if (/missing-password/.test(code)) return "Vpiši geslo.";
+    if (/operation-not-allowed/.test(code)) return "Prijava z e-pošto še ni vklopljena. Uporabi Google ali poskusi pozneje.";
+    if (/too-many-requests/.test(code)) return "Preveč poskusov. Počakaj nekaj minut in poskusi znova.";
+    if (/network/.test(code)) return "Ni povezave. Poskusi znova.";
+    if (/invalid-credential|invalid-login|wrong-password|user-not-found|user-disabled/.test(code)) return "Napačen e-naslov ali geslo.";
+    return (err && err.message) || "Prijava ni uspela.";
+  }
+
+  function rememberLocal(user) {
+    const users = loadUsers().filter((u) => u.id !== user.id && u.email !== user.email);
+    users.push({ ...user, pass: "" });
+    saveUsers(users);
+  }
+
+  async function saveCloudUser(user) {
+    if (global.FB && FB.saveUser) {
+      try { await FB.saveUser({ id: user.id, name: user.name, email: user.email, avatar: user.avatar || "", provider: user.provider }); }
+      catch (e) { /* ignore */ }
+    }
+  }
+
   async function register({ name, email, password, avatar }) {
     name = String(name || "").trim();
     email = String(email || "").trim().toLowerCase();
     if (!name || !email || !password) throw new Error("Izpolni ime, e-pošto in geslo.");
+    if (name.length > 40) throw new Error("Ime je predolgo (največ 40 znakov).");
+    const api = await authApi();
+    if (api) {
+      busy = true;
+      try {
+        let cred;
+        try { cred = await api.createUserWithEmailAndPassword(email, password); }
+        catch (e) { throw new Error(friendlyPasswordError(e)); }
+        const g = cred.user;
+        try { await g.updateProfile({ displayName: name }); } catch (e) { /* ignore */ }
+        const user = { id: g.uid, name, email, avatar: avatar || "", provider: "password" };
+        rememberLocal(user);
+        setSession(user);
+        await saveCloudUser(user);
+        return current();
+      } finally { busy = false; }
+    }
     const users = loadUsers();
     if (users.some((u) => u.email === email)) throw new Error("Ta e-pošta je že zasedena.");
     const user = {
@@ -75,21 +137,76 @@
     };
     users.push(user);
     saveUsers(users);
-    if (global.FB && FB.saveUser) {
-      try { await FB.saveUser({ id: user.id, name, email, avatar: user.avatar, provider: "local" }); } catch (e) { /* ignore */ }
-    }
+    await saveCloudUser(user);
     setSession(user);
     return current();
   }
 
   async function login(email, password) {
     email = String(email || "").trim().toLowerCase();
+    const api = await authApi();
+    if (api) {
+      busy = true;
+      try {
+        let cred;
+        let migrated = null;
+        try { cred = await api.signInWithEmailAndPassword(email, password); }
+        catch (e) {
+          // Star profil iz tega brskalnika: ob pravilnem geslu ga prenesemo v Firebase Auth.
+          const legacy = loadUsers().find((u) => u.email === email && u.pass && u.provider === "local");
+          const code = String((e && e.code) || "");
+          if (legacy && /invalid-credential|invalid-login|user-not-found/.test(code) && legacy.pass === await digest(password)) {
+            try { cred = await api.createUserWithEmailAndPassword(email, password); }
+            catch (e2) {
+              if (/weak-password/.test(String(e2 && e2.code))) {
+                throw new Error("Tvoje geslo ima manj kot 6 znakov. Ustvari nov profil z daljšim geslom.");
+              }
+              throw new Error(friendlyPasswordError(e2));
+            }
+            migrated = legacy;
+          } else throw new Error(friendlyPasswordError(e));
+        }
+        const g = cred.user;
+        let rec = null;
+        if (!migrated && global.FB && FB.loadUser) {
+          try { rec = await FB.loadUser(g.uid); } catch (e) { rec = null; }
+        }
+        const base = migrated || rec || {};
+        const user = {
+          id: g.uid,
+          name: base.name || g.displayName || email.split("@")[0],
+          email,
+          avatar: base.avatar || "",
+          provider: "password"
+        };
+        if (migrated) {
+          try { await g.updateProfile({ displayName: user.name }); } catch (e) { /* ignore */ }
+          saveUsers(loadUsers().filter((u) => u.id !== migrated.id));
+        }
+        rememberLocal(user);
+        setSession(user);
+        if (migrated || !rec) await saveCloudUser(user);
+        return current();
+      } finally { busy = false; }
+    }
     // Gesla ostanejo samo v tem brskalniku (zgoščena) — v javno bazo jih ne pošiljamo.
     const user = loadUsers().find((u) => u.email === email);
     if (!user) throw new Error("Tega profila v tem brskalniku ni. Na drugi napravi se prijavi z Googlom ali ustvari profil.");
     if (user.pass !== await digest(password)) throw new Error("Napačen e-naslov ali geslo.");
     setSession(user);
     return current();
+  }
+
+  async function resetPassword(email) {
+    email = String(email || "").trim().toLowerCase();
+    if (!email) throw new Error("Najprej vpiši svoj e-naslov.");
+    const api = await authApi();
+    if (!api) throw new Error("Ponastavitev gesla tu ni na voljo.");
+    try { await api.sendPasswordResetEmail(email); }
+    catch (e) {
+      // Ne razkrijemo, ali račun obstaja.
+      if (!/user-not-found/.test(String(e && e.code))) throw new Error(friendlyPasswordError(e));
+    }
   }
 
   async function updateAvatar(avatar) {
@@ -129,6 +246,10 @@
     else users.push(next);
     saveUsers(users);
     setSession(next);
+    try {
+      const cu = global.firebase && global.firebase.auth && global.firebase.auth().currentUser;
+      if (cu && cu.uid === next.id && next.provider === "password") await cu.updateProfile({ displayName: name });
+    } catch (e) { /* ignore */ }
     if (global.FB && FB.saveUser) {
       try {
         await FB.saveUser({
@@ -152,12 +273,12 @@
   }
 
   /* Izbris računa (pravica do izbrisa): pozabi profil v tem brskalniku in odjavi.
-     Pri Google računu poskusi izbrisati tudi uporabnika v Firebase Auth. */
+     Pri računu v Firebase Auth (Google, e-pošta) poskusi izbrisati tudi tega. */
   async function deleteSelf() {
     const sess = current();
     if (!sess) throw new Error("Nisi prijavljen.");
-    let authDeleted = sess.provider !== "google";
-    if (sess.provider === "google" && global.firebase && global.firebase.auth) {
+    let authDeleted = sess.provider === "local";
+    if (sess.provider !== "local" && global.firebase && global.firebase.auth) {
       try {
         const cu = global.firebase.auth().currentUser;
         if (cu && cu.uid === sess.id) { await cu.delete(); authDeleted = true; }
@@ -253,20 +374,39 @@
     return current();
   }
 
+  /* Obnovi sejo bralca z e-pošto in geslom (Firebase si prijavo zapomni). */
+  async function adoptPasswordUser(g) {
+    let rec = null;
+    if (global.FB && FB.loadUser) {
+      try { rec = await FB.loadUser(g.uid); } catch (e) { rec = null; }
+    }
+    const user = {
+      id: g.uid,
+      name: (rec && rec.name) || g.displayName || g.email,
+      email: g.email,
+      avatar: (rec && rec.avatar) || "",
+      provider: "password"
+    };
+    rememberLocal(user);
+    setSession(user);
+    return current();
+  }
+
   /* Most za Firebase Auth: obnovi sejo po redirectu in ob ponovnem zagonu strani. */
   function watchFirebaseAuth() {
     if (!global.firebase || !global.firebase.auth) return;
     try {
       global.firebase.auth().onAuthStateChanged((g) => {
-        if (!g || !g.email) return;
+        if (!g || !g.email || busy) return;
         const sess = current();
         if (sess && sess.id === g.uid) return;
-        adoptGoogleUser(g).catch(() => { /* ignore */ });
+        const isGoogle = (g.providerData || []).some((p) => p && p.providerId === "google.com");
+        (isGoogle ? adoptGoogleUser(g) : adoptPasswordUser(g)).catch(() => { /* ignore */ });
       });
     } catch (e) { /* ignore */ }
   }
 
-  global.AUAuth = { current, register, login, logout, loginGoogle, googleReady, updateAvatar, updateName, deleteSelf, isEditor, isCurrentEditor, editorEmails };
+  global.AUAuth = { current, register, login, logout, loginGoogle, googleReady, updateAvatar, updateName, deleteSelf, resetPassword, isEditor, isCurrentEditor, editorEmails };
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watchFirebaseAuth);
     else watchFirebaseAuth();

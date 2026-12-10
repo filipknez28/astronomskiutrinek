@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="css/fonts.css?v=62b3d1e244" />
   <link rel="stylesheet" href="css/tokens.css?v=8556ba0df8" />
   <link rel="stylesheet" href="css/base.css?v=894d2dec24" />
-  <link rel="stylesheet" href="css/site.css?v=73d9a5b22e" />
+  <link rel="stylesheet" href="css/site.css?v=f2167ef835" />
 </head>
 <body data-page="privacy">
 <!-- shell:header -->
@@ -136,7 +136,7 @@
               <li><strong>e-poštni naslov</strong>;</li>
               <li>način prijave (lasten profil ali Google) in notranji identifikator računa.</li>
             </ul>
-            <p>Pri lastnem profilu geslo pretvorimo v zgoščeno obliko in ga hranimo <strong>samo v vašem brskalniku</strong>. Na strežnik ga ne pošljemo. Pri prijavi z Googlom od Googla dobimo ime, e-pošto, profilno sliko in identifikator; vašega gesla za Google ne vidimo.</p>
+            <p>Geslo lastnega profila hrani storitev Firebase Authentication v zgoščeni obliki, zato ga ne vidimo niti mi. Pri prijavi z Googlom od Googla dobimo ime, e-pošto, profilno sliko in identifikator; vašega gesla za Google ne vidimo.</p>
             <p>E-poštni naslov vidita samo urednik in skrbniki. Ime in slika sta javno vidna ob vaših komentarjih. Pravna podlaga je izvajanje storitve, ki ste jo zahtevali (člen 6(1)(b) GDPR).</p>
 
             <h3>Ko komentirate</h3>
@@ -159,7 +159,7 @@
                 <tbody>
                   <tr><td>Vercel Inc.</td><td>Gostovanje strani, strežniški dnevniki</td><td>EU in ZDA</td></tr>
                   <tr><td>Google (Firebase Realtime Database)</td><td>Baza člankov, računov in komentarjev</td><td>EU (Belgija)</td></tr>
-                  <tr><td>Google (Firebase Authentication)</td><td>Prijava z Googlom</td><td>EU in ZDA</td></tr>
+                  <tr><td>Google (Firebase Authentication)</td><td>Prijava z e-pošto in geslom ali z Googlom</td><td>EU in ZDA</td></tr>
                   <tr><td>Google (Google Analytics 4)</td><td>Statistika obiska, samo s privolitvijo</td><td>EU in ZDA</td></tr>
                 </tbody>
               </table>
@@ -191,11 +191,11 @@
                 </thead>
                 <tbody>
                   <tr><td><code>astronomski-utrinek-user</code></td><td>Ohrani vašo prijavo</td><td>Do odjave</td></tr>
-                  <tr><td><code>astronomski-utrinek-users-v1</code></td><td>Profili, ustvarjeni v tem brskalniku, z zgoščenim geslom</td><td>Do izbrisa računa</td></tr>
+                  <tr><td><code>astronomski-utrinek-users-v1</code></td><td>Profili, s katerimi ste se prijavili v tem brskalniku</td><td>Do izbrisa računa</td></tr>
                   <tr><td><code>au-consent-v1</code></td><td>Vaša izbira glede piškotkov</td><td>12 mesecev</td></tr>
                   <tr><td><code>astronomski-utrinek-*-v1</code></td><td>Kopija člankov, rubrik in komentarjev za hitrejše nalaganje</td><td>Dokler je ne počistite</td></tr>
                   <tr><td><code>au-viewed-…</code></td><td>Isti ogled članka šteje le enkrat</td><td>Do zaprtja zavihka</td></tr>
-                  <tr><td><code>firebaseLocalStorageDb</code></td><td>Ohrani prijavo z Googlom (le če jo uporabite)</td><td>Do odjave</td></tr>
+                  <tr><td><code>firebaseLocalStorageDb</code></td><td>Firebase Authentication: ohrani prijavo</td><td>Do odjave</td></tr>
                 </tbody>
               </table>
             </div>
@@ -237,7 +237,7 @@
 
           <section id="varnost">
             <h2>Varnost</h2>
-            <p>Stran deluje samo prek šifrirane povezave HTTPS. Pravila baze dovoljujejo branje e-poštnih naslovov samo uredniku in skrbnikom, gesla lastnih profilov pa nikoli ne zapustijo vaše naprave. Če bi prišlo do kršitve varstva podatkov, ki bi lahko ogrozila vaše pravice, vas in Informacijskega pooblaščenca obvestimo v zakonskem roku.</p>
+            <p>Stran deluje samo prek šifrirane povezave HTTPS. Pravila baze dovoljujejo branje e-poštnih naslovov samo uredniku in vam, komentar pa lahko spremeni ali izbriše le njegov avtor ali urednik. Gesel ne hranimo sami, zanje skrbi Firebase Authentication. Če bi prišlo do kršitve varstva podatkov, ki bi lahko ogrozila vaše pravice, vas in Informacijskega pooblaščenca obvestimo v zakonskem roku.</p>
           </section>
 
           <section id="spremembe">
@@ -296,10 +296,10 @@
   <script src="firebase-config.js?v=77c298e76a"></script>
   <script src="consent.js?v=15855d568c"></script>
   <script src="analytics.js?v=c683b686d6"></script>
-  <script src="firebase.js?v=89e9a0731b"></script>
+  <script src="firebase.js?v=e3cc219a6e"></script>
   <script src="editor.js?v=9e3da92a80"></script>
-  <script src="auth.js?v=0ce5e1724c"></script>
+  <script src="auth.js?v=20aad2db92"></script>
   <script src="icons.js?v=f1f20496da"></script>
-  <script src="app.js?v=61ad874852"></script>
+  <script src="app.js?v=6f3d180126"></script>
 </body>
 </html>

@@ -32,7 +32,8 @@
     "users": {
       ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'filip.knez28@gmail.com' || auth.token.email == 'filip.knez@gmail.com' || root.child('roles').child(auth.uid).child('role').val() == 'admin')",
       "$uid": {
-        ".write": "newData.exists() || (auth != null && auth.uid == $uid) || (auth != null && auth.token.email_verified == true && (auth.token.email == 'filip.knez28@gmail.com' || auth.token.email == 'filip.knez@gmail.com'))",
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "(auth != null && auth.uid == $uid) || (auth != null && auth.token.email_verified == true && (auth.token.email == 'filip.knez28@gmail.com' || auth.token.email == 'filip.knez@gmail.com'))",
         ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 80",
         "pass": { ".validate": false },
         "avatar": { ".validate": "newData.isString() && newData.val().length <= 400000" }
@@ -48,7 +49,7 @@
       "$articleId": {
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'filip.knez28@gmail.com' || auth.token.email == 'filip.knez@gmail.com' || root.child('roles').child(auth.uid).child('role').val() == 'admin')",
         "$commentId": {
-          ".write": true,
+          ".write": "auth != null && (root.child('roles').child(auth.uid).child('role').val() == 'moderator' || (!data.exists() && newData.child('userId').val() == auth.uid && (!root.child('roles').child(auth.uid).child('bannedUntil').exists() || root.child('roles').child(auth.uid).child('bannedUntil').val() < now)) || (data.exists() && data.child('userId').val() == auth.uid && (!newData.exists() || newData.child('userId').val() == auth.uid)))",
           ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 4000 && (newData.child('official').val() != true || (auth != null && auth.token.email_verified == true && (auth.token.email == 'filip.knez28@gmail.com' || auth.token.email == 'filip.knez@gmail.com' || root.child('roles').child(auth.uid).child('role').val() == 'admin')))",
           "image": { ".validate": "newData.isString() && newData.val().length <= 600000" }
         }

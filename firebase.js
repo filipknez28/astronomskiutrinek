@@ -35,9 +35,43 @@ window.FB = (function () {
     }
     return authReady;
   }
+  /* Firebase Auth SDK se na straneh brez prijave (npr. članek) naloži šele,
+     ko ga prijavljen bralec potrebuje za zapis (komentar). */
+  const SDK = "https://www.gstatic.com/firebasejs/10.13.2/";
+  let sdkLoading = null;
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error("SDK " + src));
+      document.head.appendChild(s);
+    });
+  }
+  function initApp(fb) {
+    try { if (fb && fb.apps && !fb.apps.length) fb.initializeApp(cfg); } catch (e) { /* že zagnan */ }
+    return fb && fb.auth && fb.apps && fb.apps.length ? fb : null;
+  }
+  function ensureAuthSdk() {
+    if (!cfg.apiKey) return Promise.resolve(null);
+    const fb = window.firebase;
+    if (fb && fb.auth) return Promise.resolve(initApp(fb));
+    if (!sdkLoading) {
+      sdkLoading = loadScript(SDK + "firebase-app-compat.js")
+        .then(() => loadScript(SDK + "firebase-auth-compat.js"))
+        .then(() => initApp(window.firebase))
+        .catch(() => { sdkLoading = null; return null; });
+    }
+    return sdkLoading;
+  }
+
   async function idToken() {
     try {
-      const fb = window.firebase;
+      let fb = window.firebase;
+      if (!fb || !fb.auth) {
+        if (!(window.AUAuth && window.AUAuth.current && window.AUAuth.current())) return "";
+        fb = await ensureAuthSdk();
+      }
       if (!fb || !fb.apps || !fb.apps.length || !fb.auth) return "";
       await waitForAuth(fb);
       const u = fb.auth().currentUser;
@@ -51,7 +85,7 @@ window.FB = (function () {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 10000);
     const method = options.method || "GET";
-    const token = method === "GET" && !options.auth ? "" : await idToken();
+    const token = options.anon || (method === "GET" && !options.auth) ? "" : await idToken();
     try {
       const res = await fetch(buildUrl(path, token), {
         method,
@@ -167,6 +201,12 @@ window.FB = (function () {
   }
 
   /* Izbriši uporabnika (profil in vpis po e-naslovu) */
+  /* Lasten zapis bralca (pravila: bere ga lahko samo lastnik ali urednik) */
+  async function loadUser(userId) {
+    if (!userId) return null;
+    return await req("users/" + encodeURIComponent(userId), { auth: true });
+  }
+
   async function deleteUser(userId, email) {
     if (!userId) return;
     await req("users/" + encodeURIComponent(userId), { method: "DELETE" });
@@ -214,8 +254,8 @@ window.FB = (function () {
     if (!articleId) return;
     const inc = JSON.stringify({ ".sv": { increment: 1 } });
     await Promise.all([
-      req("stats/views/" + encodeURIComponent(articleId), { method: "PUT", body: inc }),
-      req("stats/daily/" + today(), { method: "PUT", body: inc })
+      req("stats/views/" + encodeURIComponent(articleId), { method: "PUT", body: inc, anon: true }),
+      req("stats/daily/" + today(), { method: "PUT", body: inc, anon: true })
     ]);
   }
 
@@ -265,7 +305,9 @@ window.FB = (function () {
     loadRoles,
     saveRole,
     saveUser,
+    loadUser,
     deleteUser,
+    ensureAuthSdk,
     deleteRole,
     loadSiteProfile,
     saveSiteProfile,

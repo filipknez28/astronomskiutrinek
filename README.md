@@ -55,9 +55,9 @@ Google računa.
 | --- | --- | --- | --- |
 | `/articles/{id}` | članki (`status`: `published` / `scheduled` / `draft`, `publishAt`, `categories`, `featured`, `metaDescription`, `sourceUrl`) | vsi | urednik, admin |
 | `/site/profile`, `/site/categories` | uredniški podpis, rubrike (`items`, `navHidden` = skrite iz glave, `updatedAt`) | vsi | urednik, admin |
-| `/comments/{articleId}/{id}` | komentarji in odgovori | vsi | vsi (uradni odgovor samo uredništvo) |
+| `/comments/{articleId}/{id}` | komentarji in odgovori | vsi | prijavljen avtor (`userId == auth.uid`, ne blokiran), moderator, urednik; uradni odgovor samo uredništvo |
 | `/roles/{userId}` | `role`, `bannedUntil` | vsi | lastnik |
-| `/users/{id}` | profili bralcev (brez gesel) | urednik, admin | bralec ustvari/posodobi; izbriše urednik ali lastnik Google računa (`auth.uid`) |
+| `/users/{uid}` | profili bralcev (brez gesel) | urednik, admin, lastnik | lastnik (`auth.uid`), urednik |
 | `/media/{id}` | knjižnica slik | urednik, admin | urednik, admin |
 | `/stats/views/{id}`, `/stats/daily/{YYYY-MM-DD}` | ogledi | urednik, admin | vsi, samo +1 |
 
@@ -78,11 +78,12 @@ statistika in mediji niso javno berljivi.
 
 Znane omejitve (zaradi statične strani brez strežnika):
 
-- Lastni profili bralcev (e-pošta + geslo) niso Firebase Auth računi, zato pravila
-  komentarjev ne morejo preveriti avtorja; komentar lahko teoretično izbriše kdorkoli,
-  ki pozna REST API. Geslo ostane zgoščeno samo v brskalniku, zato se lasten profil
-  na drugi napravi prijavi z Googlom. Za popolno zaščito bi bralce preselili na
-  Firebase Auth (e-pošta/geslo).
+- Lastni profili (e-pošta in geslo) so računi v Firebase Auth: prijava deluje na vsaki
+  napravi, »Pozabljeno geslo?« pošlje povezavo za novo geslo. Stari profili, ki so
+  živeli samo v brskalniku, se ob prvi prijavi z istim e-naslovom in geslom prenesejo
+  sami (nov `uid`). Njihovi starejši komentarji (`userId` = `u-…`) ostanejo vidni,
+  spremeni ali izbriše pa jih lahko samo še urednik; stare zapise `u-…` v `/users`
+  urednik po potrebi izbriše v razdelku Uporabniki.
 - Osnutki in načrtovani članki so v `/articles`, ki je javno berljiv; na strani se ne
   prikažejo, dosegljivi pa so prek neposrednega REST klica.
 - Stari zapisi v `/users` lahko še vsebujejo polje `pass` iz prejšnje različice; po
@@ -91,7 +92,8 @@ Znane omejitve (zaradi statične strani brez strežnika):
 
 ### Google prijava in Analytics
 
-1. **Authentication → Sign-in method → Google**: vklopi ponudnika.
+1. **Authentication → Sign-in method**: vklopi **Google** in **Email/Password**
+   (brez slednjega registracija z e-pošto ne deluje).
 2. **Authentication → Settings → Authorized domains**: dodaj `astronomskiutrinek.top`
    (in `www.`, če ga uporabljaš).
 3. Analytics (`G-MC6BYYG33W`) se naloži prek `analytics.js` **šele po privolitvi**

@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="css/fonts.css?v=62b3d1e244" />
   <link rel="stylesheet" href="css/tokens.css?v=8556ba0df8" />
   <link rel="stylesheet" href="css/base.css?v=894d2dec24" />
-  <link rel="stylesheet" href="css/site.css?v=73d9a5b22e" />
+  <link rel="stylesheet" href="css/site.css?v=f2167ef835" />
 </head>
 <body data-page="auth">
 <!-- shell:header -->
@@ -76,15 +76,16 @@
         </div>
 
         <form id="loginForm" class="auth-form">
-          <label>E-pošta<input id="loginEmail" class="text-input" type="email" required /></label>
-          <label>Geslo<input id="loginPass" class="text-input" type="password" required /></label>
+          <label>E-pošta<input id="loginEmail" class="text-input" type="email" required autocomplete="email" /></label>
+          <label>Geslo<input id="loginPass" class="text-input" type="password" required autocomplete="current-password" /></label>
+          <button type="button" class="auth-forgot" id="forgotBtn">Pozabljeno geslo?</button>
           <button class="btn btn-primary" type="submit">Prijava</button>
         </form>
 
         <form id="registerForm" class="auth-form hidden">
           <label>Ime<input id="regName" class="text-input" type="text" required placeholder="Tvoje ime" /></label>
-          <label>E-pošta<input id="regEmail" class="text-input" type="email" required /></label>
-          <label>Geslo<input id="regPass" class="text-input" type="password" required minlength="4" /></label>
+          <label>E-pošta<input id="regEmail" class="text-input" type="email" required autocomplete="email" /></label>
+          <label>Geslo<input id="regPass" class="text-input" type="password" required minlength="6" autocomplete="new-password" /></label>
           <label class="btn btn-ghost">Slika profila
             <input id="regPhoto" type="file" accept="image/*" hidden />
           </label>
@@ -205,10 +206,10 @@
       }
     })();
   </script>
-  <script src="firebase.js?v=89e9a0731b"></script>
+  <script src="firebase.js?v=e3cc219a6e"></script>
   <script src="editor.js?v=9e3da92a80"></script>
-  <script src="auth.js?v=0ce5e1724c"></script>
+  <script src="auth.js?v=20aad2db92"></script>
   <script src="icons.js?v=f1f20496da"></script>
-  <script src="app.js?v=61ad874852"></script>
+  <script src="app.js?v=6f3d180126"></script>
 </body>
 </html>

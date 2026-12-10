@@ -97,7 +97,7 @@ function dumpStorage(win) {
   return { local, session };
 }
 
-function boot(htmlFile, url, { FB, storage, nav } = {}) {
+function boot(htmlFile, url, { FB, storage, nav, pre } = {}) {
   const html = fs.readFileSync(path.join(__dirname, htmlFile), "utf8");
   const dom = new JSDOM(html, { url, runScripts: "outside-only", pretendToBeVisual: true });
   const { window } = dom;
@@ -110,6 +110,7 @@ function boot(htmlFile, url, { FB, storage, nav } = {}) {
     Object.entries(storage.local || {}).forEach(([k, v]) => window.localStorage.setItem(k, v));
     Object.entries(storage.session || {}).forEach(([k, v]) => window.sessionStorage.setItem(k, v));
   }
+  if (pre) pre(window);
   window.eval(iconsJs);
   window.eval(authJs);
   // admin.js deli globalni obseg z app.js (let), zato ju evalviramo skupaj
@@ -1219,8 +1220,8 @@ function setFormCats(win, cats) {
     dA.getElementById("deleteAccountConfirm").click();
     await tick(120);
     const left = Object.values(fbA.comments).flatMap((l) => Object.values(l));
-    check("Izbris odstrani tvoje komentarje in odgovore nanje, tuje pusti",
-      !left.some((c) => c.userId === reader.id) && !left.some((c) => c.id === "c2") && left.some((c) => c.id === "c3"));
+    check("Izbris odstrani vse tvoje komentarje, tujih (tudi odgovorov nate) ne briše",
+      !left.some((c) => c.userId === reader.id) && left.some((c) => c.id === "c2") && left.some((c) => c.id === "c3"));
     check("Izbris odstrani profil iz baze", !fbA.users[reader.id] && !!fbA.users["u-drug"]);
     const st = dumpStorage(wA).local;
     check("Izbris odjavi in pozabi profil ter komentarje v tem brskalniku",
@@ -1251,6 +1252,131 @@ function setFormCats(win, cats) {
     const tomb = fbB.users[reader.id] || {};
     check("Če baza izbrisa ne dovoli, zapis prepišemo brez e-pošte in slike",
       tomb.deleted === true && !tomb.email && !tomb.avatar && tomb.name === "Izbrisan račun");
+  }
+
+  // 33. Pravila baze: komentar spremeni ali izbriše samo avtor (ali urednik, moderator)
+  {
+    const rules = JSON.parse(fs.readFileSync(path.join(__dirname, "database.rules.json"), "utf8")).rules;
+    const cw = rules.comments.$articleId.$commentId[".write"];
+    check("Komentarjev ne more več pisati ali brisati kdorkoli", cw !== true && /auth != null/.test(cw));
+    check("Nov komentar mora nositi lasten uid, blokirani ne objavljajo",
+      /!data\.exists\(\) && newData\.child\('userId'\)\.val\(\) == auth\.uid/.test(cw) && /bannedUntil/.test(cw));
+    check("Obstoječ komentar spremeni ali izbriše le avtor", /data\.child\('userId'\)\.val\(\) == auth\.uid/.test(cw));
+    const uw = rules.users.$uid[".write"];
+    check("Zapis bralca spremeni le lastnik ali urednik (ne več kdorkoli)", !/^newData\.exists\(\)/.test(uw) && /auth\.uid == \$uid/.test(uw));
+    check("Bralec lahko prebere svoj zapis", /auth\.uid == \$uid/.test(rules.users.$uid[".read"] || ""));
+    const fbSrc = fs.readFileSync(path.join(__dirname, "firebase.js"), "utf8");
+    check("Štetje ogledov ne naloži prijave (brez žetona)", /stats\/views\/[^\n]*anon: true/.test(fbSrc));
+  }
+
+  // 34. Lasten profil: prava prijava v Firebase Auth (e-pošta in geslo), prenos starih profilov
+  {
+    const fakeFirebase = () => {
+      const accounts = {};
+      let cur = null;
+      let n = 0;
+      const mkUser = (acc) => ({
+        uid: acc.uid, email: acc.email, displayName: acc.displayName || null, providerData: [{ providerId: "password" }],
+        async updateProfile(p) { acc.displayName = p.displayName; this.displayName = p.displayName; },
+        async getIdToken() { return "tok-" + acc.uid; },
+        async delete() { delete accounts[acc.email]; cur = null; }
+      });
+      const err = (code) => Object.assign(new Error(code), { code });
+      const api = {
+        languageCode: null,
+        resets: [],
+        get currentUser() { return cur; },
+        onAuthStateChanged(cb) { setTimeout(() => cb(cur), 0); return () => {}; },
+        async createUserWithEmailAndPassword(email, pass) {
+          if (accounts[email]) throw err("auth/email-already-in-use");
+          if (String(pass).length < 6) throw err("auth/weak-password");
+          const acc = { uid: "fb-" + (++n), email, pass };
+          accounts[email] = acc;
+          cur = mkUser(acc);
+          return { user: cur };
+        },
+        async signInWithEmailAndPassword(email, pass) {
+          const acc = accounts[email];
+          if (!acc || acc.pass !== pass) throw err("auth/invalid-credential");
+          cur = mkUser(acc);
+          return { user: cur };
+        },
+        async sendPasswordResetEmail(email) { this.resets.push(email); },
+        async signOut() { cur = null; }
+      };
+      const fb = { apps: [{}], auth: () => api, initializeApp() {} };
+      fb.auth.GoogleAuthProvider = function () {};
+      return { fb, api, accounts };
+    };
+    const conf = { apiKey: "k", authDomain: "d", projectId: "p" };
+
+    const F1 = fakeFirebase();
+    const fbA = makeFB();
+    const wA = boot("prijava.html", "http://localhost/prijava.html", {
+      FB: fbA, nav: { url: "" },
+      storage: { local: { "astronomski-utrinek-user": JSON.stringify({ id: "u-star", name: "Star", email: "star@example.com", provider: "local" }) } },
+      pre: (w) => { w.FIREBASE_CONFIG = conf; w.firebase = F1.fb; }
+    });
+    await tick(60);
+    check("Star lokalni profil ne velja več, ko je Firebase nastavljen (prijaviti se je treba znova)", wA.AUAuth.current() === null);
+    const reg = await wA.AUAuth.register({ name: "Nina", email: "nina@example.com", password: "geslo123", avatar: "" });
+    check("Registracija ustvari račun v Firebase Auth; id je uid, ime je shranjeno",
+      reg.id === "fb-1" && reg.provider === "password" && F1.accounts["nina@example.com"].displayName === "Nina" &&
+      fbA.users["fb-1"] && fbA.users["fb-1"].name === "Nina" && !("pass" in fbA.users["fb-1"]));
+    check("Geslo se ne shrani v brskalnik", !/geslo123/.test(JSON.stringify(dumpStorage(wA))));
+    let weak = "";
+    try { await wA.AUAuth.register({ name: "X", email: "x@example.com", password: "123", avatar: "" }); } catch (e) { weak = e.message; }
+    check("Prekratko geslo: jasno sporočilo", /vsaj 6 znakov/.test(weak));
+    wA.AUAuth.logout();
+    let bad = "";
+    try { await wA.AUAuth.login("nina@example.com", "napacno1"); } catch (e) { bad = e.message; }
+    check("Napačno geslo: »Napačen e-naslov ali geslo«", /Napačen e-naslov ali geslo/.test(bad));
+    const back = await wA.AUAuth.login("nina@example.com", "geslo123");
+    check("Prijava z e-pošto in geslom deluje (tudi na drugi napravi, ime iz baze)", back && back.id === "fb-1" && back.name === "Nina");
+    await wA.AUAuth.resetPassword("nina@example.com");
+    check("Pozabljeno geslo pošlje povezavo v slovenščini", F1.api.resets[0] === "nina@example.com" && F1.api.languageCode === "sl");
+
+    // Prenos starega profila: pravilno geslo iz tega brskalnika -> nov račun v Firebase
+    const F2 = fakeFirebase();
+    const digest = require("crypto").createHash("sha256").update("staro-geslo").digest("hex");
+    const fbB = makeFB();
+    const wB = boot("prijava.html", "http://localhost/prijava.html", {
+      FB: fbB, nav: { url: "" },
+      storage: { local: { "astronomski-utrinek-users-v1": JSON.stringify([{ id: "u-old", name: "Stari Bralec", email: "old@example.com", avatar: "data:image/png;base64,AA", pass: digest, provider: "local" }]) } },
+      pre: (w) => {
+        w.FIREBASE_CONFIG = conf; w.firebase = F2.fb;
+        Object.defineProperty(w, "crypto", { value: require("crypto").webcrypto, configurable: true });
+        w.TextEncoder = TextEncoder;
+      }
+    });
+    await tick(60);
+    const mig = await wB.AUAuth.login("old@example.com", "staro-geslo");
+    const list = JSON.parse(wB.localStorage.getItem("astronomski-utrinek-users-v1"));
+    check("Star profil se ob prijavi prenese v Firebase Auth z istim imenom in sliko",
+      mig.provider === "password" && mig.id === "fb-1" && mig.name === "Stari Bralec" && mig.avatar === "data:image/png;base64,AA" &&
+      !!F2.accounts["old@example.com"] && fbB.users["fb-1"].name === "Stari Bralec");
+    check("Po prenosu v brskalniku ni več zgoščenega gesla", !list.some((u) => u.pass));
+  }
+
+  // 35. Zavrnjen zapis komentarja: sprememba se razveljavi, bralec izve zakaj
+  {
+    const fbX = makeFB();
+    fbX.cloud["cloud-1"].title = "Novica iz oblaka";
+    fbX.saveComment = async () => { throw new Error("Firebase HTTP 401"); };
+    const user = { id: "fb-9", name: "Pia", email: "pia@example.com", avatar: "", provider: "password" };
+    const wX = boot("clanek.html", "http://localhost/clanek.html?id=cloud-1", {
+      FB: fbX, nav: { url: "" }, storage: { local: { "astronomski-utrinek-user": JSON.stringify(user) } }
+    });
+    await tick(150);
+    const d = wX.document;
+    d.getElementById("commentText").value = "Ta se ne bo shranil";
+    d.getElementById("commentForm").dispatchEvent(new wX.Event("submit", { cancelable: true, bubbles: true }));
+    await tick(80);
+    check("Komentar, ki ga baza zavrne, izgine s seznama in besedilo ostane v polju",
+      !/Ta se ne bo shranil/.test(d.getElementById("commentList").textContent) &&
+      d.getElementById("commentText").value === "Ta se ne bo shranil");
+    check("Bralec vidi, da komentar ni shranjen", !d.getElementById("commentStatus").classList.contains("hidden") &&
+      /ni bila shranjena/.test(d.getElementById("commentStatus").textContent));
   }
 
   console.log(`\nRezultat: ${pass} opravljenih, ${fail} neuspešnih`);
