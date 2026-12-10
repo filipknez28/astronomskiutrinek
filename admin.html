@@ -15,8 +15,8 @@
   <link rel="preload" href="assets/fonts/Inter-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/fonts.css?v=62b3d1e244" />
   <link rel="stylesheet" href="css/tokens.css?v=8556ba0df8" />
-  <link rel="stylesheet" href="css/base.css?v=894d2dec24" />
-  <link rel="stylesheet" href="css/admin.css?v=ce7b38ab69" />
+  <link rel="stylesheet" href="css/base.css?v=167c7491f4" />
+  <link rel="stylesheet" href="css/admin.css?v=d9b2c76447" />
 </head>
 <body data-page="admin">
 
@@ -169,6 +169,9 @@
               <textarea id="fSummary" class="ed-summary" rows="2" maxlength="360" placeholder="Povzetek v enem ali dveh stavkih. Prikaže se na naslovnici in pod naslovom."></textarea>
 
               <div class="ed-toolbar" id="editorToolbar" role="toolbar" aria-label="Oblikovanje besedila">
+                <button type="button" data-cmd="undo" title="Razveljavi (Ctrl+Z)" aria-label="Razveljavi"><span data-ico="undo"></span></button>
+                <button type="button" data-cmd="redo" title="Ponovi (Ctrl+Y)" aria-label="Ponovi"><span data-ico="redo"></span></button>
+                <span class="tb-sep"></span>
                 <button type="button" data-cmd="formatBlock" data-value="P" title="Navaden odstavek">Besedilo</button>
                 <button type="button" data-cmd="formatBlock" data-value="H2" title="Mednaslov">H2</button>
                 <button type="button" data-cmd="formatBlock" data-value="H3" title="Manjši mednaslov">H3</button>
@@ -176,15 +179,52 @@
                 <button type="button" data-cmd="bold" title="Krepko (Ctrl+B)" aria-label="Krepko"><span data-ico="bold"></span></button>
                 <button type="button" data-cmd="italic" title="Ležeče (Ctrl+I)" aria-label="Ležeče"><span data-ico="italic"></span></button>
                 <button type="button" data-cmd="underline" title="Podčrtano (Ctrl+U)" aria-label="Podčrtano"><span data-ico="underline"></span></button>
+                <button type="button" data-cmd="strikeThrough" title="Prečrtano" aria-label="Prečrtano"><span data-ico="strike"></span></button>
+                <button type="button" data-cmd="superscript" title="Nadpisano (npr. km²)" aria-label="Nadpisano" class="tb-text">x<sup>2</sup></button>
+                <button type="button" data-cmd="subscript" title="Podpisano (npr. H₂O)" aria-label="Podpisano" class="tb-text">x<sub>2</sub></button>
+                <span class="tb-sep"></span>
+                <div class="tb-menu">
+                  <button type="button" class="tb-drop" data-menu aria-haspopup="true" aria-expanded="false" aria-controls="menuSize" title="Velikost besedila">
+                    <span data-ico="textSize"></span><span class="tb-drop-label">Velikost</span>
+                  </button>
+                  <div class="tb-pop tb-pop-size" id="menuSize" role="group" aria-label="Velikost besedila" hidden>
+                    <button type="button" data-cmd="size" data-value="t-sm"><span class="t-sm">Majhna</span></button>
+                    <button type="button" data-cmd="size" data-value=""><span>Navadna</span></button>
+                    <button type="button" data-cmd="size" data-value="t-lg"><span class="t-lg">Velika</span></button>
+                    <button type="button" data-cmd="size" data-value="t-xl"><span class="t-xl">Zelo velika</span></button>
+                  </div>
+                </div>
+                <div class="tb-menu">
+                  <button type="button" class="tb-drop" data-menu aria-haspopup="true" aria-expanded="false" aria-controls="menuColor" title="Barva besedila">
+                    <span data-ico="textColor"></span><span class="tb-drop-label">Barva</span>
+                  </button>
+                  <div class="tb-pop tb-pop-color" id="menuColor" role="group" aria-label="Barva besedila" hidden>
+                    <button type="button" data-cmd="color" data-value=""><i class="sw sw-default" aria-hidden="true"></i>Privzeta</button>
+                    <button type="button" data-cmd="color" data-value="c-accent"><i class="sw c-accent" aria-hidden="true"></i>Jantarna</button>
+                    <button type="button" data-cmd="color" data-value="c-blue"><i class="sw c-blue" aria-hidden="true"></i>Modra</button>
+                    <button type="button" data-cmd="color" data-value="c-green"><i class="sw c-green" aria-hidden="true"></i>Zelena</button>
+                    <button type="button" data-cmd="color" data-value="c-red"><i class="sw c-red" aria-hidden="true"></i>Rdeča</button>
+                    <button type="button" data-cmd="color" data-value="c-violet"><i class="sw c-violet" aria-hidden="true"></i>Vijolična</button>
+                    <button type="button" data-cmd="color" data-value="c-muted"><i class="sw c-muted" aria-hidden="true"></i>Siva</button>
+                  </div>
+                </div>
+                <button type="button" data-cmd="mark" title="Označi (izpostavi z ozadjem), ponoven klik odstrani" aria-label="Označi"><span data-ico="marker"></span></button>
+                <span class="tb-sep"></span>
+                <button type="button" data-cmd="align" data-value="" title="Poravnaj levo" aria-label="Poravnaj levo"><span data-ico="alignLeft"></span></button>
+                <button type="button" data-cmd="align" data-value="al-center" title="Poravnaj na sredino" aria-label="Poravnaj na sredino"><span data-ico="alignCenter"></span></button>
+                <button type="button" data-cmd="align" data-value="al-right" title="Poravnaj desno" aria-label="Poravnaj desno"><span data-ico="alignRight"></span></button>
                 <span class="tb-sep"></span>
                 <button type="button" data-cmd="insertUnorderedList" title="Seznam" aria-label="Seznam"><span data-ico="list"></span></button>
                 <button type="button" data-cmd="insertOrderedList" title="Oštevilčen seznam" aria-label="Oštevilčen seznam"><span data-ico="listOl"></span></button>
                 <button type="button" data-cmd="formatBlock" data-value="BLOCKQUOTE" title="Citat" aria-label="Citat"><span data-ico="quote"></span></button>
+                <button type="button" data-cmd="hr" title="Ločilna črta" aria-label="Ločilna črta"><span data-ico="divider"></span></button>
                 <span class="tb-sep"></span>
                 <button type="button" data-cmd="link" title="Povezava" aria-label="Povezava"><span data-ico="link"></span></button>
                 <button type="button" data-cmd="image-file" title="Naloži sliko" aria-label="Naloži sliko"><span data-ico="image"></span></button>
                 <button type="button" data-cmd="image-library" title="Slika iz knjižnice" aria-label="Slika iz knjižnice"><span data-ico="grid"></span></button>
                 <button type="button" data-cmd="image-url" title="Slika s povezave" aria-label="Slika s povezave"><span data-ico="photo"></span></button>
+                <span class="tb-sep"></span>
+                <button type="button" data-cmd="clear" title="Počisti oblikovanje izbranega besedila" aria-label="Počisti oblikovanje"><span data-ico="eraser"></span></button>
                 <input type="file" accept="image/*" data-image-file hidden />
               </div>
               <div id="richEditor" class="ed-body prose" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Besedilo članka"></div>
@@ -446,9 +486,9 @@
     })();
   </script>
   <script src="firebase.js?v=e3cc219a6e"></script>
-  <script src="editor.js?v=9e3da92a80"></script>
+  <script src="editor.js?v=99e327f68f"></script>
   <script src="auth.js?v=20aad2db92"></script>
-  <script src="icons.js?v=f1f20496da"></script>
+  <script src="icons.js?v=884363a9ce"></script>
   <script src="app.js?v=6f3d180126"></script>
   <script src="admin.js?v=c8bdcd471e"></script>
 </body>

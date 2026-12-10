@@ -1379,6 +1379,26 @@ function setFormCats(win, cats) {
       /ni bila shranjena/.test(d.getElementById("commentStatus").textContent));
   }
 
+  // 36. Urejevalnik: velikost, barva, označeno, poravnava ostanejo varni razredi
+  {
+    const w = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" }).window;
+    w.eval(editorJs);
+    const S = w.AUEditor.sanitizeHtml;
+    const out = S('<p class="al-center evil" style="color:red" onclick="x()">A <span class="t-lg c-blue" style="font-size:90px">B</span> ' +
+      '<span class="hl">C</span> <span class="hack">D</span> <strike>E</strike> x<sup>2</sup> H<sub>2</sub>O</p><hr><p id="i" data-x="1">F</p><font color="red">G</font>');
+    check("Dovoljeni razredi ostanejo (velikost, barva, označeno, poravnava)",
+      /<p class="al-center">/.test(out) && /<span class="t-lg c-blue">B<\/span>/.test(out) && /<span class="hl">C<\/span>/.test(out));
+    check("Poljubni slogi, dogodki in neznani razredi se odstranijo",
+      !/style=|onclick|evil|hack|id="i"|data-x|<font/.test(out) && /> D </.test(out) && /G/.test(out));
+    check("Prečrtano, nadpisano, podpisano in ločilna črta so podprti",
+      /<s>E<\/s>/.test(out) && /<sup>2<\/sup>/.test(out) && /<sub>2<\/sub>/.test(out) && /<hr>/.test(out));
+    const admin = fs.readFileSync(path.join(__dirname, "admin.html"), "utf8");
+    check("Orodna vrstica ima velikost, barvo, označi, poravnavo, razveljavi in počisti",
+      ["size", "color", "mark", "align", "undo", "redo", "clear", "strikeThrough", "superscript", "subscript", "hr"].every((c) => admin.includes('data-cmd="' + c + '"')));
+    const base = fs.readFileSync(path.join(__dirname, "css/base.css"), "utf8");
+    check("Razredi oblikovanja imajo slog tudi na javni strani", ["t-lg", "c-blue", "hl", "al-center"].every((c) => base.includes("." + c + " ")));
+  }
+
   console.log(`\nRezultat: ${pass} opravljenih, ${fail} neuspešnih`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error("Napaka v testu:", e); process.exit(1); });

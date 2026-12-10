@@ -367,7 +367,7 @@ body.is-editing .topbar { display: none; }
   font-size: .84rem; font-weight: 600;
 }
 .ed-toolbar button:hover { color: var(--ink); background: var(--surface-2); }
-.tb-sep { width: 1px; height: 20px; margin: 0 6px; background: var(--line-strong); }
+.tb-sep { width: 12px; height: 20px; }
 
 .ed-body { min-height: 52vh; padding: 28px 0 40px; outline: none; }
 .prose { font-family: var(--font-serif); font-size: 1.22rem; line-height: 1.72; color: var(--ink-2); }
@@ -662,3 +662,33 @@ body.is-editing .topbar { display: none; }
   .quick-reply { flex-wrap: wrap; }
   .stats-total { margin-left: 0; width: 100%; }
 }
+
+/* Urejevalnik: dodatne možnosti */
+.ed-toolbar .tb-text { display: inline-block; line-height: 34px; text-align: center; font-family: var(--font-serif); font-size: 1rem; font-weight: 500; }
+.ed-toolbar .tb-text sup, .ed-toolbar .tb-text sub { font-size: .62em; line-height: 0; }
+.ed-toolbar .tb-text sup { vertical-align: .55em; }
+.ed-toolbar .tb-text sub { vertical-align: -.3em; }
+.tb-menu { position: relative; display: inline-flex; }
+.ed-toolbar .tb-drop { display: inline-flex; gap: 6px; padding: 0 10px 0 8px; }
+.ed-toolbar .tb-drop[aria-expanded="true"] { color: var(--ink); background: var(--surface-2); }
+.tb-drop-label { font-size: .8rem; font-weight: 600; }
+.ico-swatch { stroke: var(--accent); }
+.tb-pop {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+  display: grid; gap: 2px; min-width: 170px; padding: 6px;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .5);
+}
+.tb-pop[hidden] { display: none; }
+.ed-toolbar .tb-pop button {
+  display: flex; justify-content: flex-start; align-items: center; gap: 10px;
+  width: 100%; height: auto; min-height: 34px; padding: 6px 10px;
+  font-weight: 500; color: var(--ink-2); text-align: left;
+}
+.tb-pop-size button span { font-family: var(--font-serif); font-size: 1.02rem; line-height: 1.2; }
+.tb-pop-size button .t-xl { font-size: 1.45rem; }
+.tb-pop-color button { font-size: .86rem; }
+.sw { width: 14px; height: 14px; border-radius: 50%; background: currentColor; flex: none; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+.sw-default { color: var(--ink-2); }
+@media (max-width: 640px) { .tb-drop-label { display: none; } }
+.tb-pop.is-right { left: auto; right: 0; }
