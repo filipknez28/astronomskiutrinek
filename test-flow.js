@@ -536,7 +536,7 @@ function setFormCats(win, cats) {
   await tick(200);
   check("Banan uporabnik ne more komentirati",
     bannedArt.document.getElementById("commentForm").classList.contains("hidden") &&
-    bannedArt.document.getElementById("commentGate").textContent.includes("banani"));
+    bannedArt.document.getElementById("commentGate").textContent.includes("onemogočeno"));
   drawer = openDrawer(uid);
   drawer.querySelector('[data-action="unban"]').click();
   await tick(30);
@@ -1040,6 +1040,14 @@ function setFormCats(win, cats) {
     d.dispatchEvent(new seoHome.KeyboardEvent("keydown", { key: "Escape" }));
     check("Tipka Esc zapre meni", !header.classList.contains("nav-open"));
     check("Luna je prikazana tudi v meniju", /Luna nocoj/.test(d.querySelector("[data-moon]").title || ""));
+  }
+
+  // 27. Naslov komentarjev s pravilno slovnično obliko
+  {
+    const L = seoHome.commentsLabel;
+    check("Število komentarjev: ednina, dvojina, množina",
+      typeof L === "function" && L(1) === "1 komentar" && L(2) === "2 komentarja" && L(3) === "3 komentarji" &&
+      L(5) === "5 komentarjev" && L(101) === "101 komentar" && L(102) === "102 komentarja" && L(111) === "111 komentarjev");
   }
 
   console.log(`\nRezultat: ${pass} opravljenih, ${fail} neuspešnih`);

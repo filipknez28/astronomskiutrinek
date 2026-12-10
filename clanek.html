@@ -101,34 +101,40 @@
         <div class="article-content" id="articleModalContent"></div>
         <a id="articleModalLink" class="article-source hidden" target="_blank" rel="noopener">Vir</a>
 
-        <section class="comments" id="commentsBox">
-        <h2>Komentarji</h2>
+        <section class="comments" id="commentsBox" aria-labelledby="commentsTitle">
+        <h2 id="commentsTitle">Komentarji</h2>
         <div id="commentList" class="comment-list"></div>
         <form id="commentForm" class="comment-form hidden">
-          <textarea id="commentText" class="text-input" rows="3" placeholder="Tvoj komentar…" required></textarea>
-          <div id="commentExtras" class="comment-extras hidden">
-            <div class="form-field">
-              <label for="commentImage">Slika (povezava ali datoteka)</label>
-              <div class="cover-fields">
-                <input id="commentImage" class="text-input" type="text" placeholder="https://…/slika.jpg" />
-                <label class="btn btn-small">
-                  Naloži
-                  <input type="file" id="commentImageFile" accept="image/*" hidden />
-                </label>
+          <img class="composer-avatar" id="composerAvatar" src="assets/brand/favicon-96.png" alt="" width="38" height="38" />
+          <div class="composer">
+            <label class="sr-only" for="commentText">Tvoj komentar</label>
+            <textarea id="commentText" class="composer-input" rows="3" placeholder="Kaj misliš o tem?" required></textarea>
+            <div id="commentExtras" class="comment-extras hidden">
+              <div class="form-field">
+                <label for="commentImage">Slika (povezava ali datoteka)</label>
+                <div class="cover-fields">
+                  <input id="commentImage" class="text-input" type="text" placeholder="https://…/slika.jpg" />
+                  <label class="btn btn-small">
+                    Naloži
+                    <input type="file" id="commentImageFile" accept="image/*" hidden />
+                  </label>
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="commentLink">Povezava</label>
+                <input id="commentLink" class="text-input" type="url" placeholder="https://…" />
               </div>
             </div>
-            <div class="form-field">
-              <label for="commentLink">Povezava</label>
-              <input id="commentLink" class="text-input" type="url" placeholder="https://…" />
+            <div class="comment-form-bar">
+              <button type="button" class="composer-tool" id="toggleExtras" aria-controls="commentExtras" aria-expanded="false" aria-label="Dodaj sliko ali povezavo">
+                <span class="composer-tool-ico" data-ico="image"></span><span>Slika ali povezava</span>
+              </button>
+              <label class="official-toggle hidden" id="officialToggleWrap">
+                <input type="checkbox" id="commentOfficial" checked />
+                <span>Kot <strong id="officialToggleName">uredništvo</strong></span>
+              </label>
+              <button class="btn btn-primary btn-small composer-send" type="submit">Objavi</button>
             </div>
-          </div>
-          <div class="comment-form-bar">
-            <button type="button" class="chip-btn" id="toggleExtras">Dodaj sliko ali povezavo</button>
-            <label class="official-toggle hidden" id="officialToggleWrap">
-              <input type="checkbox" id="commentOfficial" checked />
-              <span>Objavi kot <strong id="officialToggleName">uredništvo</strong></span>
-            </label>
-            <button class="btn btn-primary" type="submit">Objavi komentar</button>
           </div>
         </form>
         <p id="commentGate" class="comment-gate">

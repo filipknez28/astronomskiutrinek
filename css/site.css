@@ -189,47 +189,128 @@
 .related { max-width: var(--container); margin: 72px auto 0; padding: 0 var(--gutter); }
 .related-grid { margin-top: 26px; }
 
-/* ===== Komentarji ===== */
-.comments { margin-top: 64px; padding-top: 32px; border-top: 1px solid var(--line); font-family: var(--font-sans); }
-.comments h2 { font-size: 1.6rem; margin-bottom: 20px; }
-.comment-list { display: grid; gap: 18px; margin-bottom: 24px; }
-.comment { display: flex; gap: 12px; }
-.comment > img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface-2); }
-.comment strong { font-weight: 600; font-size: 0.95rem; }
-.comment time { color: var(--muted); font-size: 0.8rem; }
-.comment p, .comment-text { margin-top: 6px; color: var(--ink-2); font-size: 0.98rem; line-height: 1.55; }
-.comment-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* ===== Komentarji: pogovor ob tanki krivulji, brez kartic ===== */
+.comments {
+  --av: 38px; --av-reply: 30px; --c-gap: 14px;
+  margin-top: 64px; padding-top: 32px; border-top: 1px solid var(--line); font-family: var(--font-sans);
+}
+.comments h2 { font-size: 1.6rem; margin-bottom: 8px; }
+.comment-list { display: grid; margin-bottom: 28px; }
+.comment-list > .comment { padding-top: 22px; }
+.comment-list > .comment ~ .comment { margin-top: 22px; border-top: 1px solid var(--line); }
+
+.comment { display: flex; gap: var(--c-gap); position: relative; }
+.comment > img {
+  width: var(--av); height: var(--av); border-radius: 50%; object-fit: cover; flex: none;
+  background: var(--surface-2);
+}
 .comment-body { flex: 1; min-width: 0; }
-.comment.is-reply { margin-left: 28px; padding-left: 14px; border-left: 2px solid var(--line); }
-.comment.is-official { background: var(--accent-soft); border: 1px solid rgba(255, 180, 84, 0.28); border-radius: var(--radius); padding: 12px 14px; }
-.comment-thread { display: grid; gap: 16px; }
-.comment-text { white-space: pre-wrap; word-wrap: break-word; }
-.comment-edited { color: var(--muted); font-size: 0.72rem; font-style: italic; }
-.comment-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.comment-head { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; line-height: 1.3; }
+.comment-head strong { font-weight: 600; font-size: 0.95rem; color: var(--ink); }
+.comment-head time { color: var(--faint); font-size: 0.8rem; }
+.comment-edited { color: var(--faint); font-size: 0.78rem; font-style: italic; }
+.comment-text {
+  margin-top: 4px; color: var(--ink-2);
+  font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* Vloge so beseda ob imenu, ne značka */
+.comments .badge-official, .comments .role-badge {
+  border: 0; padding: 0; border-radius: 0; background: none;
+  font-size: 0.8rem; font-weight: 600;
+}
+.comments .badge-official { color: var(--accent); }
+.comments .badge-official .ico { display: none; }
+.comments .role-badge { color: var(--muted); }
+.comments .role-badge.role-banned { color: var(--danger); }
+/* Uredniški odgovor: jantarni obroček okrog slike namesto obarvane kartice */
+.comment.is-official > img, .composer-avatar.is-official {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent);
+}
+
+/* Dejanja: tihe besede */
+.comment-actions { display: flex; gap: 18px; margin-top: 6px; }
 .comment-btn {
-  padding: 4px 10px; font-size: 0.74rem; border-radius: var(--radius-sm);
-  border: 1px solid var(--line-strong); background: transparent; color: var(--muted);
+  padding: 3px 0; background: none; border: 0; line-height: 1.2;
+  font-size: 0.8rem; font-weight: 500; color: var(--faint);
+  transition: color 0.15s var(--ease);
+}
+.comment-btn:hover { color: var(--ink); }
+.comment-btn.comment-delete:hover { color: var(--danger); }
+
+/* Odgovori visijo na krivulji, ki izhaja iz slike nad njimi */
+.comment-thread {
+  display: grid; gap: 18px;
+  margin-left: calc(var(--av) / 2); padding-left: calc(var(--av) / 2 + var(--c-gap) - 2px); padding-top: 18px;
+}
+.comment-thread > .comment > img { width: var(--av-reply); height: var(--av-reply); }
+.comment-thread > .comment::before {
+  content: ""; position: absolute; pointer-events: none;
+  left: calc((var(--av) / 2 + var(--c-gap) - 2px) * -1); top: -18px;
+  width: calc(var(--av) / 2 + var(--c-gap) - 8px); height: calc(18px + var(--av-reply) / 2);
+  border-left: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong);
+  border-bottom-left-radius: 14px;
+}
+.comment-thread > .comment:has(~ .comment)::after {
+  content: ""; position: absolute; pointer-events: none;
+  left: calc((var(--av) / 2 + var(--c-gap) - 2px) * -1); top: 0; bottom: -18px;
+  border-left: 1px solid var(--line-strong);
+}
+.comment-thread .comment-thread { margin-left: calc(var(--av-reply) / 2); }
+/* krivulja izhaja iz slike komentarja, na katerega se odgovori nanašajo */
+.comment:has(+ .comment-thread)::after {
+  content: ""; position: absolute; pointer-events: none;
+  left: calc(var(--av) / 2); top: calc(var(--av) + 6px); bottom: 0;
+  border-left: 1px solid var(--line-strong);
+}
+.comment-list > .comment:has(+ .comment-thread)::after { top: calc(22px + var(--av) + 6px); }
+.comment-thread > .comment:has(+ .comment-thread)::after { left: calc(var(--av-reply) / 2); top: calc(var(--av-reply) + 6px); }
+
+.comment-reply-wrap:empty { display: none; }
+.comment-reply-form { margin-top: 12px; display: grid; gap: 10px; }
+.comment-reply-form textarea { font-family: var(--font-serif); font-size: 1.08rem; line-height: 1.5; border-radius: var(--radius-lg); }
+.comment-form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
+.comment-form-actions .official-toggle { margin-right: auto; }
+
+.comment-media { margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.comment-media img { width: 168px; height: 112px; object-fit: cover; border-radius: var(--radius); }
+.c-link { display: inline-flex; align-items: center; gap: 6px; font-size: 0.86rem; color: var(--link); max-width: 100%; }
+.c-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.c-link .ico { width: 14px; height: 14px; flex: none; }
+
+/* Obrazec: slika pisca + eno polje z orodno vrstico */
+.comment-form { display: flex; gap: var(--c-gap); align-items: flex-start; padding-top: 24px; border-top: 1px solid var(--line); }
+.composer-avatar { width: var(--av); height: var(--av); border-radius: 50%; object-fit: cover; flex: none; background: var(--surface-2); }
+.composer {
+  flex: 1; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.composer-input {
+  display: block; width: 100%; min-height: 88px; padding: 14px 16px 6px;
+  background: transparent; border: 0; outline: none; resize: vertical;
+  font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.5; color: var(--ink);
+}
+.composer-input::placeholder { color: var(--faint); }
+.comment-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 8px 16px 0; }
+.comment-extras .form-field { margin-bottom: 4px; }
+.comment-form-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 8px 8px 10px; }
+.composer-tool {
+  display: inline-flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: var(--radius-sm);
+  background: none; border: 0; font-size: 0.84rem; color: var(--muted);
   transition: color 0.15s var(--ease), background 0.15s var(--ease);
 }
-.comment-btn:hover { color: var(--ink); background: var(--surface-2); }
-.comment-btn .ico { width: 14px; height: 14px; vertical-align: -0.2em; }
-.comment-btn.comment-delete { color: var(--danger); }
-.comment-btn.comment-delete:hover { background: rgba(255, 107, 107, 0.14); }
-.comment-reply-form { margin-top: 10px; display: grid; gap: 10px; }
-.comment-form-actions { display: flex; justify-content: flex-end; gap: 10px; }
-.comment-reply-wrap { margin-top: 4px; }
-.comment-media { margin-top: 9px; display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
-.comment-media img { width: 150px; height: 100px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--line); }
-.c-link { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--link); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 4px 9px; }
-.c-link .ico { width: 13px; height: 13px; }
-.comment-form { display: grid; gap: 12px; }
-.comment-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.comment-form-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.comment-form-bar .btn-primary { margin-left: auto; }
-.official-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
-.official-toggle strong { color: var(--accent); }
-.official-toggle input { accent-color: var(--accent); }
+.composer-tool:hover, .composer-tool.is-on { color: var(--ink); background: var(--surface-2); }
+.composer-tool-ico .ico, .composer-tool-ico svg { width: 16px; height: 16px; }
+.composer-send { margin-left: auto; }
+.official-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--muted); cursor: pointer; }
+.official-toggle strong { color: var(--ink-2); font-weight: 600; }
+.official-toggle input { accent-color: var(--accent); width: 15px; height: 15px; }
 .comment-gate, .comment-empty { color: var(--muted); }
+.comment-empty { padding: 18px 0 4px; font-family: var(--font-serif); font-size: 1.1rem; }
+.comment-gate { padding-top: 22px; border-top: 1px solid var(--line); }
 .comment-gate a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ===== Prijava ===== */
@@ -390,8 +471,9 @@
   .search-input { width: 100%; }
   .story-head { padding-top: 24px; }
   .article-content { font-size: 1.18rem; }
+  .comments { --av: 32px; --av-reply: 26px; --c-gap: 12px; }
   .comment-extras { grid-template-columns: 1fr; }
-  .comment.is-reply { margin-left: 14px; }
+  .composer-tool span:last-child { display: none; }
   .footer-grid { grid-template-columns: 1fr; }
   .auth-card { padding: 24px 20px; }
 }

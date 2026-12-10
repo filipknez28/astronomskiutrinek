@@ -1185,9 +1185,11 @@ function renderCommentList(list) {
   const box = $("commentList");
   if (!box) return;
   if (!list.length) {
-    box.innerHTML = "<p class=\"comment-empty\">Še ni komentarjev. Bodi prvi.</p>";
+    box.innerHTML = "<p class=\"comment-empty\">Še ni komentarjev. Začni pogovor.</p>";
+    paintCommentsTitle(0);
     return;
   }
+  paintCommentsTitle(list.length);
   const byParent = {};
   list.forEach((c) => {
     (byParent[c.parentId || ""] = byParent[c.parentId || ""] || []).push(c);
@@ -1200,6 +1202,17 @@ function renderCommentList(list) {
   list.forEach((c) => attachCommentEvents(c));
 }
 
+/* Naslov z ednino, dvojino in množino: 1 komentar, 2 komentarja, 3 komentarji, 5 komentarjev */
+function commentsLabel(n) {
+  const m = n % 100;
+  const word = m === 1 ? "komentar" : m === 2 ? "komentarja" : (m === 3 || m === 4) ? "komentarji" : "komentarjev";
+  return n + " " + word;
+}
+function paintCommentsTitle(n) {
+  const h = $("commentsTitle");
+  if (h) h.textContent = n ? commentsLabel(n) : "Komentarji";
+}
+
 function commentHtml(c) {
   const u = currentUser();
   const role = getRoleForUser(c.userId || "").role;
@@ -1208,19 +1221,20 @@ function commentHtml(c) {
     ? `<span class="role-badge role-admin">Admin</span>`
     : role === "moderator"
       ? `<span class="role-badge role-moderator">Moderator</span>` : "";
-  const bannedBadge = banned ? `<span class="role-badge role-banned">⛔ Banan</span>` : "";
-  const edited = c.editedAt ? `<span class="comment-edited">(urejeno)</span>` : "";
+  const bannedBadge = banned ? `<span class="role-badge role-banned">Začasno blokiran</span>` : "";
+  const edited = c.editedAt ? `<span class="comment-edited">urejeno</span>` : "";
+  const iso = String(c.date || "");
   const canReply = !!u && !currentUserBanned();
   const canEdit = canEditComment(c);
   const canDel = canDeleteComment(c);
   const actions =
     `<div class="comment-actions">` +
-    (canReply ? `<button class="comment-btn" data-reply="${escapeHtml(c.id)}">↩ Odgovori</button>` : "") +
-    (canEdit ? `<button class="comment-btn" data-edit="${escapeHtml(c.id)}">✎ Uredi</button>` : "") +
-    (canDel ? `<button class="comment-btn comment-delete" data-delete="${escapeHtml(c.id)}" title="Izbriši komentar" aria-label="Izbriši komentar">${ico("trash")}</button>` : "") +
+    (canReply ? `<button type="button" class="comment-btn" data-reply="${escapeHtml(c.id)}">Odgovori</button>` : "") +
+    (canEdit ? `<button type="button" class="comment-btn" data-edit="${escapeHtml(c.id)}">Uredi</button>` : "") +
+    (canDel ? `<button type="button" class="comment-btn comment-delete" data-delete="${escapeHtml(c.id)}">Izbriši</button>` : "") +
     `</div>`;
   const officialBadge = c.official
-    ? `<span class="badge-official">${ICO("star")}${escapeHtml(c.role || "Uredništvo")}</span>` : "";
+    ? `<span class="badge-official">${escapeHtml(c.role || "Uredništvo")}</span>` : "";
   const img = c.image
     ? `<img src="${escapeHtml(c.image)}" alt="Priloga h komentarju" loading="lazy" onerror="this.remove()" />` : "";
   const link = c.link
@@ -1232,7 +1246,7 @@ function commentHtml(c) {
       <div class="comment-body">
         <div class="comment-head">
           <strong>${escapeHtml(c.name || "Anonimnež")}</strong>${officialBadge}${roleBadge}${bannedBadge}
-          <time>${escapeHtml(formatDate((c.date || "").slice(0, 10)))}</time> ${edited}
+          <time datetime="${escapeHtml(iso)}">${escapeHtml(formatDate(iso.slice(0, 10)))}</time>${edited}
         </div>
         <p class="comment-text" id="ctext-${escapeHtml(c.id)}">${escapeHtml(c.text)}</p>
         ${media}
@@ -1297,14 +1311,14 @@ function toggleReplyForm(c) {
   const officialOpt = canPostOfficial()
     ? `<label class="official-toggle">
          <input type="checkbox" id="replyOfficial-${c.id}" ${currentUser() ? "" : "checked"} />
-         <span>Odgovori kot <strong>${escapeHtml(profile.name)}</strong> · ${escapeHtml(profile.role || "Urednik")}</span>
+         <span>Kot <strong>${escapeHtml(profile.name)}</strong></span>
        </label>` : "";
   wrap.innerHTML = `
     <form class="comment-reply-form" id="replyForm-${c.id}">
-      <textarea class="text-input" id="replyArea-${c.id}" rows="2" placeholder="Odgovori na komentar…"></textarea>
+      <textarea class="text-input" id="replyArea-${c.id}" rows="2" placeholder="Odgovor za ${escapeHtml(c.name || "bralca")}"></textarea>
       <div class="comment-form-actions">
         ${officialOpt}
-        <button class="btn btn-primary btn-small" type="submit">↩ Objavi odgovor</button>
+        <button class="btn btn-primary btn-small" type="submit">Objavi odgovor</button>
         <button class="btn btn-ghost btn-small" type="button" id="replyCancel-${c.id}">Prekliči</button>
       </div>
     </form>`;
@@ -1342,6 +1356,20 @@ function paintOfficialToggle() {
   wrap.classList.toggle("hidden", !canPostOfficial());
   if ($("commentOfficial")) $("commentOfficial").checked = !currentUser();
   if ($("officialToggleName")) $("officialToggleName").textContent = profile.name;
+  paintComposerAvatar();
+}
+
+/* Slika ob polju za komentar: tisti, ki bo komentar objavil */
+function paintComposerAvatar() {
+  const img = $("composerAvatar");
+  if (!img) return;
+  const u = currentUser();
+  const asOfficial = canPostOfficial() && $("commentOfficial") && $("commentOfficial").checked;
+  const who = asOfficial ? officialAuthor() : u;
+  const fallback = "assets/brand/favicon-96.png";
+  img.onerror = () => { img.onerror = null; img.src = fallback; };
+  img.src = (who && who.avatar) || fallback;
+  img.classList.toggle("is-official", !!asOfficial);
 }
 
 function paintCommentsGate() {
@@ -1354,7 +1382,7 @@ function paintCommentsGate() {
   }
   if ($("commentGate")) {
     if (!u) $("commentGate").innerHTML = 'Za komentar se <a href="prijava.html">prijavi ali ustvari profil</a>.';
-    else if (banned) $("commentGate").innerHTML = "⛔ Trenutno ste začasno banani in ne morete komentirati.";
+    else if (banned) $("commentGate").innerHTML = "Komentiranje imaš začasno onemogočeno, ker so te uredniki banali.";
     else $("commentGate").classList.add("hidden");
     $("commentGate").classList.toggle("hidden", !!u && !banned);
   }
@@ -1426,8 +1454,13 @@ function initCommentExtras() {
       const box = $("commentExtras");
       if (!box) return;
       box.classList.toggle("hidden");
-      toggle.classList.toggle("is-on", !box.classList.contains("hidden"));
+      const on = !box.classList.contains("hidden");
+      toggle.classList.toggle("is-on", on);
+      toggle.setAttribute("aria-expanded", on ? "true" : "false");
+      if (on) { const f = $("commentImage"); if (f) f.focus(); }
     });
+    const slot = toggle.querySelector("[data-ico]");
+    if (slot && !slot.innerHTML) slot.innerHTML = ico(slot.dataset.ico);
   }
   const file = $("commentImageFile");
   if (file && !file.dataset.bound) {
@@ -1444,6 +1477,11 @@ function initCommentExtras() {
     });
   }
   paintOfficialToggle();
+  const off = $("commentOfficial");
+  if (off && !off.dataset.bound) {
+    off.dataset.bound = "1";
+    off.addEventListener("change", paintComposerAvatar);
+  }
   // Lastnik brez uporabniškega računa lahko vseeno odgovarja s službenim profilom
   const gate = $("commentGate");
   if (gate && $("commentForm") && canPostOfficial() && !currentUser()) {
