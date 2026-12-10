@@ -129,6 +129,14 @@ in `scripts/shell/footer.html`, nato ju prenesi v vse strani:
 npm run shell
 ```
 
+Isti ukaz povezavam na sloge in skripte doda odtis vsebine (`css/site.css?v=…`).
+Zaženi ga po **vsaki** spremembi CSS ali JS, sicer bi obiskovalci lahko dobili novo
+stran s starim slogom iz predpomnilnika. Test (`npm test`) opozori, če odtisi niso
+posodobljeni.
+
+Glava se sama prilagodi vsebini: rubrike so v isti vrstici, v drugi vrstici ali v meniju
+s tremi črtami, odvisno od tega, ali gredo v prostor (ne le od širine zaslona).
+
 ## Struktura
 
 - `index.html`, `novice.html`, `clanek.html`, `o-strani.html`, `prijava.html`: javne strani

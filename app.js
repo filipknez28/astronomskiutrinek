@@ -242,7 +242,7 @@ function paintChips() {
     }
     const on = name === currentFilter;
     return `<button type="button" class="chip${on ? " is-active" : ""}" data-filter="${escapeHtml(name)}"${on ? ' aria-current="true"' : ""}>${escapeHtml(label(name))}</button>`;
-  }).join("");
+  }).join("");  queueFitHeader();
 }
 
 /* Rubrike so se spremenile: osveži glavo, nogo in (v uredništvu) obrazce. */
@@ -460,7 +460,33 @@ function initChrome() {
   window.addEventListener("au-auth", paintAuthNav);
 }
 
-/* Mobilni meni: na ozkih zaslonih rubrike odpre gumb s tremi črtami (CSS skrbi za videz). */
+/* Glava se prilagodi vsebini: rubrike v isti vrstici, v drugi vrstici ali v meniju.
+   Odloča, ali gredo res v prostor (več rubrik, dolgo ime bralca), ne le širina zaslona. */
+const HEADER_MODES = ["is-wide", "is-stacked", "is-compact"];
+function fitHeader() {
+  const header = document.querySelector(".site-header");
+  const chips = $("chips");
+  if (!header || !chips || header.classList.contains("nav-open")) return;
+  const w = window.innerWidth || document.documentElement.clientWidth || 1440;
+  const set = (mode) => {
+    HEADER_MODES.forEach((m) => header.classList.toggle(m, m === mode));
+  };
+  const fits = () => chips.scrollWidth <= chips.clientWidth + 1;
+  const tries = w <= 860 ? ["is-compact"] : w <= 1180 ? ["is-stacked", "is-compact"] : ["is-wide", "is-stacked", "is-compact"];
+  for (let i = 0; i < tries.length; i++) {
+    set(tries[i]);
+    if (tries[i] === "is-compact" || fits()) return;
+  }
+}
+let fitHeaderQueued = false;
+function queueFitHeader() {
+  if (fitHeaderQueued) return;
+  fitHeaderQueued = true;
+  const run = () => { fitHeaderQueued = false; fitHeader(); };
+  if (window.requestAnimationFrame) requestAnimationFrame(run); else setTimeout(run, 0);
+}
+
+/* Mobilni meni: kadar so rubrike v meniju, ga odpre gumb s tremi črtami (CSS skrbi za videz). */
 function initMobileNav() {
   const header = document.querySelector(".site-header");
   const btn = document.querySelector(".nav-toggle");
@@ -493,8 +519,12 @@ function initMobileNav() {
     if (e.key === "Escape" && isOpen()) setOpen(false, true);
   });
   window.addEventListener("resize", () => {
-    if (window.innerWidth > 860 && isOpen()) setOpen(false);
+    if (isOpen() && window.innerWidth > 860) setOpen(false);
+    queueFitHeader();
   });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFitHeader).catch(() => {});
+  window.addEventListener("load", queueFitHeader);
+  fitHeader();
 }
 
 function paintAuthNav() {
@@ -513,12 +543,18 @@ function paintAuthNav() {
   const u = window.AUAuth && AUAuth.current && AUAuth.current();
   const menuLink = $("navAuthLink");
   if (menuLink) menuLink.textContent = u ? "Moj profil" : "Prijava";
+  if (menuLink) menuLink.classList.toggle("is-user", !!u);
   if (u) {
-    const av = u.avatar ? `<img src="${escapeHtml(u.avatar)}" alt="">` : "";
-    slot.innerHTML = `<a class="nav-user" href="prijava.html">${av}<span>${escapeHtml(u.name)}</span></a>`;
+    const initial = escapeHtml((String(u.name || "?").trim()[0] || "?").toUpperCase());
+    const av = u.avatar
+      ? `<img src="${escapeHtml(u.avatar)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'nav-initial',textContent:'${initial}'}))">`
+      : `<i class="nav-initial" aria-hidden="true">${initial}</i>`;
+    const first = String(u.name || "").trim().split(/\s+/)[0] || "Profil";
+    slot.innerHTML = `<a class="nav-user" href="prijava.html" title="${escapeHtml(u.name)}" aria-label="Tvoj profil: ${escapeHtml(u.name)}">${av}<span>${escapeHtml(first)}</span></a>`;
   } else {
     slot.innerHTML = `<a href="prijava.html">Prijava</a>`;
   }
+  queueFitHeader();
 }
 
 function imageFocus(a) {

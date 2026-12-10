@@ -200,7 +200,7 @@ function setFormCats(win, cats) {
     !appJs.includes("function openUserDrawer") && adminJs.includes("function initEditorLogin"));
   const adminHtml = fs.readFileSync(path.join(__dirname, "admin.html"), "utf8");
   check("admin.html naloži admin.js in nov slog (ne več starega)",
-    adminHtml.includes('src="admin.js"') && adminHtml.includes("css/admin.css") && !adminHtml.includes("admin-legacy"));
+    /src="admin\.js(\?v=\w+)?"/.test(adminHtml) && adminHtml.includes("css/admin.css") && !adminHtml.includes("admin-legacy"));
   check("Javne strani ne nalagajo admin.js",
     ["index.html", "clanek.html", "novice.html", "o-strani.html", "prijava.html"]
       .every((f) => !fs.readFileSync(path.join(__dirname, f), "utf8").includes("admin.js")));
@@ -1084,6 +1084,28 @@ function setFormCats(win, cats) {
     d.dispatchEvent(new seoHome.KeyboardEvent("keydown", { key: "Escape" }));
     check("Tipka Esc zapre meni", !header.classList.contains("nav-open"));
     check("Luna je prikazana tudi v meniju", /Luna nocoj/.test(d.querySelector("[data-moon]").title || ""));
+  }
+
+  // 28. Odtisi slogov in skript: nova objava nikoli ne pomeša starih slogov z novo stranjo
+  {
+    const va = require("./scripts/version-assets.js");
+    check("Vse strani kažejo na trenutne odtise slogov in skript (npm run shell)", va.run(true).length === 0);
+    const pages = ["index.html", "novice.html", "clanek.html", "o-strani.html", "prijava.html", "admin.html"];
+    check("Vsak lokalni slog in skripta ima ?v= odtis",
+      pages.every((f) => {
+        const h = fs.readFileSync(path.join(__dirname, f), "utf8");
+        const refs = h.match(/\s(?:href|src)="(?:css\/)?[\w.-]+\.(?:css|js)[^"]*"/g) || [];
+        return refs.length > 0 && refs.every((r) => /\?v=[0-9a-f]{10}"/.test(r));
+      }));
+  }
+
+  // 29. Glava ima vedno natanko en način postavitve
+  {
+    const h = seoHome.document.querySelector(".site-header");
+    const modes = ["is-wide", "is-stacked", "is-compact"].filter((m) => h.classList.contains(m));
+    check("Glava ima natanko en način postavitve (vrstica, dve vrstici ali meni)", modes.length === 1);
+    const shell = fs.readFileSync(path.join(__dirname, "scripts/shell/header.html"), "utf8");
+    check("Začetni način glave se nastavi takoj ob nalaganju (brez poskoka)", /classList\.add\(w<=860\?"is-compact"/.test(shell));
   }
 
   // 27. Naslov komentarjev s pravilno slovnično obliko
