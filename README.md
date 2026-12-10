@@ -29,7 +29,7 @@ Googlom.
 | **Komentarji** | Vse niti, filtri (brez odgovora, s sliko/povezavo, uradni), uradni odgovor, čiščenje komentarjev izbrisanih člankov. |
 | **Uporabniki** | Bralci s števci; predal s profilom, galerijo, komentarji, vlogami (moderator/admin), bani (1/7/30 dni) in izbrisom računa. Vloge, bane in izbris ureja samo lastnik. |
 | **Mediji** | Knjižnica slik (naložene in uporabljene v člankih), kopiranje, izbira v urejevalniku. |
-| **Rubrike** | Dodajanje, preimenovanje, vrstni red, brisanje (spremembe se prenesejo na članke). |
+| **Rubrike** | Dodajanje, preimenovanje, vrstni red, brisanje (spremembe se prenesejo na članke) in stikalo »V glavi«, ki določi, katere rubrike so v navigaciji na vrhu strani. |
 | **Statistika** | Ogledi v 7/30/90 dneh in najbolj brani članki. |
 | **Nastavitve** | Uredniški podpis (ime, naziv, slika), stanje oblaka, izvoz člankov (JSON). |
 
@@ -45,7 +45,7 @@ Google računa.
 | Pot | Vsebina | Branje | Pisanje |
 | --- | --- | --- | --- |
 | `/articles/{id}` | članki (`status`: `published` / `scheduled` / `draft`, `publishAt`, `categories`, `featured`, `metaDescription`, `sourceUrl`) | vsi | urednik, admin |
-| `/site/profile`, `/site/categories` | uredniški podpis, rubrike | vsi | urednik, admin |
+| `/site/profile`, `/site/categories` | uredniški podpis, rubrike (`items`, `navHidden` = skrite iz glave, `updatedAt`) | vsi | urednik, admin |
 | `/comments/{articleId}/{id}` | komentarji in odgovori | vsi | vsi (uradni odgovor samo uredništvo) |
 | `/roles/{userId}` | `role`, `bannedUntil` | vsi | lastnik |
 | `/users/{id}` | profili bralcev (brez gesel) | urednik, admin | bralec ustvari/posodobi, briše lastnik |

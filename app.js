@@ -23,6 +23,7 @@ let editingId = null;
 const CAT_KEY = "astronomski-utrinek-categories-v1";
 const DEFAULT_CATEGORIES = ["Vesolje", "Planeti", "Rakete", "Opazovanje", "Raziskave"];
 let categoriesUpdatedAt = 0;
+let navHidden = []; // rubrike, ki jih urednik ne želi v glavi (ostanejo v nogi in pri člankih)
 let categories = loadCategories();
 const OPEN_KEY = "astronomski-utrinek-open";
 const PAGE = (document.body && document.body.dataset.page) || "home";
@@ -190,6 +191,18 @@ function normalizeCats(items) {
   return out.length ? out : DEFAULT_CATEGORIES.slice();
 }
 
+/* Skrite rubrike: le obstoječe, glava pa mora obdržati vsaj eno. */
+function normalizeNavHidden(list, cats) {
+  const out = (Array.isArray(list) ? list : []).filter((n, i, arr) => cats.includes(n) && arr.indexOf(n) === i);
+  return out.length >= cats.length ? out.slice(0, cats.length - 1) : out;
+}
+function navCategories() {
+  return categories.filter((c) => !navHidden.includes(c));
+}
+function categoriesPayload() {
+  return { items: categories, navHidden: navHidden.slice(), updatedAt: categoriesUpdatedAt };
+}
+
 function loadCategories() {
   try {
     const raw = localStorage.getItem(CAT_KEY);
@@ -198,7 +211,9 @@ function loadCategories() {
       const items = Array.isArray(data) ? data : data && data.items;
       if (Array.isArray(items) && items.length) {
         categoriesUpdatedAt = Number((data && data.updatedAt) || 0);
-        return normalizeCats(items);
+        const cats = normalizeCats(items);
+        navHidden = normalizeNavHidden(data && data.navHidden, cats);
+        return cats;
       }
     }
   } catch (e) { /* ignore */ }
@@ -207,10 +222,7 @@ function loadCategories() {
 
 function saveCategoriesLocal() {
   try {
-    localStorage.setItem(CAT_KEY, JSON.stringify({
-      items: categories,
-      updatedAt: categoriesUpdatedAt
-    }));
+    localStorage.setItem(CAT_KEY, JSON.stringify(categoriesPayload()));
   } catch (e) { /* ignore */ }
 }
 
@@ -219,7 +231,8 @@ function paintChips() {
   const box = $("chips");
   if (!box) return;
   if (currentFilter !== "Vse" && !categories.includes(currentFilter)) currentFilter = "Vse";
-  const all = ["Vse"].concat(categories);
+  // V glavi so le izbrane rubrike; trenutno izbrana skrita rubrika se pokaže, da je filter viden.
+  const all = ["Vse"].concat(categories.filter((c) => !navHidden.includes(c) || c === currentFilter));
   const label = (name) => (name === "Vse" ? "Vse novice" : name);
   const inPlace = !!$("feed");
   box.innerHTML = all.map((name) => {
@@ -248,11 +261,12 @@ async function syncCategoriesFromCloud() {
   const remoteTs = Number(remote && remote.updatedAt || 0);
   if (Array.isArray(remoteItems) && remoteItems.length && remoteTs >= categoriesUpdatedAt) {
     categories = normalizeCats(remoteItems);
+    navHidden = normalizeNavHidden(remote && remote.navHidden, categories);
     categoriesUpdatedAt = remoteTs;
     saveCategoriesLocal();
   } else if (categoriesUpdatedAt && fbReady() && FB.saveSiteCategories) {
     try {
-      await FB.saveSiteCategories({ items: categories, updatedAt: categoriesUpdatedAt });
+      await FB.saveSiteCategories(categoriesPayload());
     } catch (e) { /* ignore */ }
   }
   paintCategoriesUI();

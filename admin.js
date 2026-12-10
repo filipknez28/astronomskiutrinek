@@ -1791,14 +1791,20 @@ function renderCatList() {
   if (!ul) return;
   ul.innerHTML = categories.map((c, i) => {
     const used = ownArticles.filter((a) => catsOf(a).includes(c)).length;
+    const inNav = !navHidden.includes(c);
     return `
-    <li class="cat-item" data-cat="${escapeHtml(c)}">
+    <li class="cat-item${inNav ? "" : " is-off-nav"}" data-cat="${escapeHtml(c)}">
       <span class="cat-move">
         <button type="button" class="icon-btn" data-cat-move="-1" title="Premakni gor" aria-label="Premakni gor"${i === 0 ? " disabled" : ""}>${ICO("up")}</button>
         <button type="button" class="icon-btn" data-cat-move="1" title="Premakni dol" aria-label="Premakni dol"${i === categories.length - 1 ? " disabled" : ""}>${ICO("down")}</button>
       </span>
       <input class="text-input cat-item-name" value="${escapeHtml(c)}" aria-label="Ime rubrike" maxlength="40" />
       <span class="cat-count">${used} ${slPlural(used, ["članek", "članka", "članki", "člankov"])}</span>
+      <label class="cat-nav" title="${inNav ? "Prikazana v glavi strani" : "Skrita iz glave strani"}">
+        <input type="checkbox" data-cat-nav${inNav ? " checked" : ""} />
+        <span class="switch" aria-hidden="true"></span>
+        <span class="cat-nav-label">V glavi</span>
+      </label>
       <button type="button" class="icon-btn danger" data-cat-delete="${escapeHtml(c)}" title="Izbriši rubriko" aria-label="Izbriši rubriko">${ICO("trash")}</button>
     </li>`;
   }).join("");
@@ -1815,6 +1821,11 @@ function onAdminCategories() {
 async function persistCategories(next, opts) {
   opts = opts || {};
   categories = normalizeCats(next);
+  // Skrite rubrike sledijo preimenovanju in brisanju
+  let hidden = navHidden.slice();
+  if (opts.rename && opts.rename.from) hidden = hidden.map((c) => (c === opts.rename.from ? opts.rename.to : c));
+  if (Array.isArray(opts.navHidden)) hidden = opts.navHidden;
+  navHidden = normalizeNavHidden(hidden, categories);
   categoriesUpdatedAt = Date.now();
   saveCategoriesLocal();
   const touched = [];
@@ -1847,7 +1858,7 @@ async function persistCategories(next, opts) {
   }
   paintCategoriesUI();
   if (fbReady() && FB.saveSiteCategories) {
-    try { await FB.saveSiteCategories({ items: categories, updatedAt: categoriesUpdatedAt }); } catch (e) { /* offline */ }
+    try { await FB.saveSiteCategories(categoriesPayload()); } catch (e) { /* offline */ }
   }
 }
 
@@ -1896,6 +1907,20 @@ function initCatAdmin() {
     }
   });
   list.addEventListener("change", async (e) => {
+    const nav = e.target.closest("[data-cat-nav]");
+    if (nav) {
+      const name = nav.closest("[data-cat]").getAttribute("data-cat");
+      const hidden = navHidden.filter((c) => c !== name);
+      if (!nav.checked) hidden.push(name);
+      if (hidden.length >= categories.length) {
+        nav.checked = true;
+        toast("V glavi mora ostati vsaj ena rubrika.");
+        return;
+      }
+      await persistCategories(categories, { navHidden: hidden });
+      toast(nav.checked ? `»${name}« je spet v glavi.` : `»${name}« je skrita iz glave. V nogi in pri člankih ostane.`);
+      return;
+    }
     const input = e.target.closest(".cat-item-name");
     if (!input) return;
     const li = input.closest("[data-cat]");

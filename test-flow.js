@@ -67,6 +67,9 @@ function makeFB() {
     async loadRoles() { return { ...this.roles }; },
     async saveRole(id, obj) { this.roles[id] = { ...obj }; },
     async saveUser(u) { if (u && u.id) this.users[u.id] = { ...u }; },
+    siteCategories: null,
+    async loadSiteCategories() { return this.siteCategories; },
+    async saveSiteCategories(p) { this.siteCategories = JSON.parse(JSON.stringify(p)); },
     async loadSiteProfile() { return this.siteProfile; },
     async saveSiteProfile(p) { this.siteProfile = { ...p }; },
     async hitView(id) {
@@ -822,6 +825,47 @@ function setFormCats(win, cats) {
   const afterDelete = Object.values(catFB.cloud).find((a) => a.title === "Raketa in vesolje hkrati");
   check("Brisanje kategorije se prenese na članek",
     afterDelete && afterDelete.categories.join(",") === "Vesolje");
+
+  // 17b. Katere rubrike so v glavi
+  const navToggle = (name) => catAdmin.document.querySelector(`.cat-item[data-cat='${name}'] [data-cat-nav]`);
+  check("Vsaka rubrika ima stikalo »V glavi«, privzeto vklopljeno",
+    !!navToggle("Planeti") && navToggle("Planeti").checked);
+  navToggle("Planeti").checked = false;
+  navToggle("Planeti").dispatchEvent(new catAdmin.Event("change", { bubbles: true }));
+  await tick(100);
+  check("Skrita rubrika se shrani v oblak",
+    catFB.siteCategories && catFB.siteCategories.navHidden.includes("Planeti") && catFB.siteCategories.items.includes("Planeti"));
+  const navHome = boot("index.html", "http://localhost/index.html", { FB: catFB, storage: dumpStorage(catAdmin), nav: { url: "" } });
+  await tick(300);
+  const headerCats = [...navHome.document.querySelectorAll("#chips .chip")].map((c) => c.dataset.filter);
+  check("Skrite rubrike ni v glavi, ostale so",
+    !headerCats.includes("Planeti") && headerCats.includes("Vesolje") && headerCats[0] === "Vse");
+  check("Skrita rubrika ostane v nogi",
+    navHome.document.getElementById("footerCats").textContent.includes("Planeti"));
+  const navArchive = boot("novice.html", "http://localhost/novice.html?k=Planeti", { FB: catFB, storage: dumpStorage(catAdmin), nav: { url: "" } });
+  await tick(300);
+  check("Arhiv skrite rubrike deluje in jo pokaže kot izbrano",
+    !!navArchive.document.querySelector("#chips .chip.is-active[data-filter='Planeti']"));
+  // ne sme se skriti zadnja rubrika
+  for (let i = 0; i < 12; i++) {
+    const t = catAdmin.document.querySelector("[data-cat-nav]:checked");
+    if (!t || catAdmin.document.querySelectorAll("[data-cat-nav]:checked").length === 1 && i > 10) break;
+    t.checked = false;
+    t.dispatchEvent(new catAdmin.Event("change", { bubbles: true }));
+    await tick(30);
+  }
+  await tick(100);
+  check("V glavi vedno ostane vsaj ena rubrika",
+    catAdmin.document.querySelectorAll("[data-cat-nav]:checked").length >= 1 &&
+    catFB.siteCategories.navHidden.length === catFB.siteCategories.items.length - 1);
+  // vrni vse v glavo za nadaljnje teste
+  for (let i = 0; i < 12; i++) {
+    const t = catAdmin.document.querySelector("[data-cat-nav]:not(:checked)");
+    if (!t) break;
+    t.checked = true;
+    t.dispatchEvent(new catAdmin.Event("change", { bubbles: true }));
+    await tick(30);
+  }
 
   // 18. ⭐ Izbor urednika
   const starAdmin = boot("admin.html", "http://localhost/admin.html", {
