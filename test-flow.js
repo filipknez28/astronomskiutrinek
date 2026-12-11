@@ -1177,11 +1177,13 @@ function setFormCats(win, cats) {
       /Informacijskem pooblaščencu/.test(z) && /_ga/.test(z) && /au-consent-v1/.test(z));
     check("Politika ima kanoničen naslov /zasebnost", /rel="canonical" href="https:\/\/astronomskiutrinek\.top\/zasebnost"/.test(z));
     check("Obrazec za komentar opozori, da je komentar javen", /class="composer-note"[^>]*>Komentar bo javen/.test(src("clanek.html")));
-    check("Registracija in Google prijava zahtevata soglasje s pogoji uporabe, stran Pogoji uporabe obstaja in je v nogi",
-      /id="regTerms"[^>]*required/.test(src("prijava.html")) && /id="googleTerms"/.test(src("prijava.html")) &&
+    check("Registracija zahteva soglasje s pogoji, stran Pogoji uporabe obstaja in je v nogi",
+      /id="regTerms"[^>]*required/.test(src("prijava.html")) && !/id="googleTerms"/.test(src("prijava.html")) &&
       /pogoji\.html/.test(src("prijava.html")) && pub.every((f) => /href="pogoji\.html"/.test(src(f))) &&
-      /Pogoji uporabe/.test(src("pogoji.html")) && /termsAcceptedAt/.test(src("auth.js")) &&
-      /za nadaljevanje z Googlom se moraš strinjati/i.test(src("app.js")));
+      /Pogoji uporabe/.test(src("pogoji.html")) && /termsAcceptedAt/.test(src("auth.js")));
+    check("Prvič z Googlom: čez stran zahteva soglasje, brez njega se račun izbriše",
+      /termsPending/.test(src("auth.js")) && /acceptTerms/.test(src("auth.js")) &&
+      /id = "termsGate"/.test(src("app.js")) && /deleteMyAccount\(\)/.test(src("app.js").split("termsGateDecline").pop()));
     check("Registracija opozori na starost in zasebnost", /star vsaj 15 let/.test(src("prijava.html")) && /zasebnost\.html/.test(src("prijava.html")));
     check("Zemljevid strani vsebuje /zasebnost", /\/zasebnost<\/loc>/.test(require("./api/sitemap.js").urlset([])));
   }

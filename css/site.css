@@ -534,7 +534,7 @@
 
 /* Pasica za soglasje: mirna kartica v kotu, brez zatemnitve strani */
 .consent {
-  position: fixed; z-index: 90; left: 20px; bottom: 20px;
+  position: fixed; z-index: 90; right: 20px; bottom: 20px;
   width: min(400px, calc(100vw - 40px)); padding: 18px 20px 16px;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
@@ -621,7 +621,15 @@
 .terms-check input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
 .terms-check a { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .terms-check a:hover { color: var(--accent); text-decoration-color: currentColor; }
-.terms-check-google { margin: 14px 0 12px; }
+.terms-gate { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px; background: rgba(4, 6, 12, 0.94); overflow-y: auto; }
+.terms-gate-card { width: min(520px, 100%); padding: 32px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); }
+.terms-gate-card h2 { font-size: clamp(1.5rem, 4vw, 1.9rem); margin: 6px 0 14px; }
+.terms-gate-card p { color: var(--ink-2); line-height: 1.6; }
+.terms-gate-card p + p { margin-top: 10px; }
+.terms-gate-card a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.terms-gate-warn { color: var(--faint); font-size: 0.9rem; }
+.terms-gate-actions { display: grid; gap: 10px; margin-top: 22px; }
+.terms-gate-open { overflow: hidden; }
 .auth-forgot {
   justify-self: start; margin-top: -6px; padding: 0; background: none; border: 0;
   font: inherit; font-size: 0.82rem; color: var(--muted); cursor: pointer;

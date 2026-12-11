@@ -58,7 +58,8 @@
       name: user.name,
       email: user.email,
       avatar: user.avatar || "",
-      provider: user.provider || "local"
+      provider: user.provider || "local",
+      ...(user.termsPending ? { termsPending: true } : {})
     }));
     global.dispatchEvent(new CustomEvent("au-auth"));
   }
@@ -343,9 +344,11 @@
     const provider = new global.firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
     let g;
+    let isNew = false;
     try {
       const cred = await authObj.signInWithPopup(provider);
       g = cred.user;
+      isNew = !!(cred.additionalUserInfo && cred.additionalUserInfo.isNewUser);
     } catch (err) {
       // Pojavno okno je blokirano (ali okolje ga ne podpira) → preusmeri celo stran.
       const code = String((err && err.code) || "");
@@ -357,11 +360,11 @@
       throw new Error(friendlyGoogleError(err));
     }
     if (!g) throw new Error("Google prijava ni uspela.");
-    return await adoptGoogleUser(g);
+    return await adoptGoogleUser(g, isNew);
   }
 
   /* Prijavi Google uporabnika v aplikacijo (shrani profil, združi urednika, nastavi sejo). */
-  async function adoptGoogleUser(g) {
+  async function adoptGoogleUser(g, isNew) {
     const user = {
       id: g.uid,
       name: g.displayName || g.email,
@@ -369,8 +372,13 @@
       avatar: g.photoURL || "",
       provider: "google"
     };
-    const accepted = termsAt();
-    if (accepted) user.termsAcceptedAt = accepted;
+    // Prvič z Googlom: dokler se ne strinja s pogoji uporabe, mu app.js čez stran pokaže zahtevo.
+    let rec;
+    if (global.FB && FB.loadUser) {
+      try { rec = await FB.loadUser(g.uid); } catch (e) { rec = undefined; }
+    }
+    if (rec && rec.termsAcceptedAt) user.termsAcceptedAt = rec.termsAcceptedAt;
+    else if ((rec && rec.termsPending) || rec === null || isNew) user.termsPending = true;
     const users = loadUsers().filter((u) => u.id !== user.id && u.email !== user.email);
     users.push({ ...user, pass: "" });
     saveUsers(users);
@@ -414,7 +422,19 @@
     } catch (e) { /* ignore */ }
   }
 
-  global.AUAuth = { current, register, login, logout, loginGoogle, googleReady, updateAvatar, updateName, deleteSelf, resetPassword, isEditor, isCurrentEditor, editorEmails };
+  /* Prvič prijavljen z Googlom se strinja s pogoji uporabe: odstrani zahtevo in zapiši soglasje. */
+  async function acceptTerms() {
+    const sess = current();
+    if (!sess) return null;
+    const at = new Date().toISOString();
+    setSession({ ...sess, termsPending: false });
+    if (global.FB && FB.saveUser) {
+      await FB.saveUser({ id: sess.id, name: sess.name, email: sess.email, avatar: sess.avatar || "", provider: sess.provider, termsAcceptedAt: at, termsPending: false });
+    }
+    return current();
+  }
+
+  global.AUAuth = { acceptTerms, current, register, login, logout, loginGoogle, googleReady, updateAvatar, updateName, deleteSelf, resetPassword, isEditor, isCurrentEditor, editorEmails };
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watchFirebaseAuth);
     else watchFirebaseAuth();

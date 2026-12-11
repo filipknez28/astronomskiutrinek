@@ -1684,6 +1684,54 @@ async function deleteMyAccount() {
   return { comments: mine.length, authDeleted: res.authDeleted };
 }
 
+/* Prvič prijavljen z Googlom: čez celo stran zahteva soglasje s pogoji uporabe.
+   Brez soglasja se račun samodejno izbriše. */
+function initTermsGate() {
+  if (PAGE === "terms") return; // stran s pogoji mora ostati berljiva
+  const paint = () => {
+    const u = AUAuth.current();
+    const open = !!(u && u.termsPending);
+    let el = $("termsGate");
+    if (!open) { if (el) el.remove(); document.documentElement.classList.remove("terms-gate-open"); return; }
+    if (el) return;
+    el = document.createElement("div");
+    el.id = "termsGate";
+    el.className = "terms-gate";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-labelledby", "termsGateTitle");
+    el.innerHTML = `
+      <div class="terms-gate-card">
+        <p class="section-kicker">Še en korak</p>
+        <h2 id="termsGateTitle">Strinjati se moraš s pogoji uporabe</h2>
+        <p>Ustvaril si račun z Googlom. Za nadaljevanje potrdi, da si prebral <a href="pogoji.html" target="_blank" rel="noopener">pogoje uporabe</a> in <a href="zasebnost.html" target="_blank" rel="noopener">politiko zasebnosti</a> ter da se z njimi strinjaš.</p>
+        <p class="terms-gate-warn">Če se ne strinjaš, bomo tvoj račun samodejno izbrisali.</p>
+        <p class="error hidden" id="termsGateError" role="alert"></p>
+        <div class="terms-gate-actions">
+          <button type="button" class="btn btn-primary" id="termsGateAccept">Strinjam se</button>
+          <button type="button" class="btn btn-ghost btn-danger-ghost" id="termsGateDecline">Ne strinjam se, izbriši račun</button>
+        </div>
+      </div>`;
+    document.body.appendChild(el);
+    document.documentElement.classList.add("terms-gate-open");
+    const err = (m) => { const e = $("termsGateError"); if (e) { e.textContent = m || ""; e.classList.toggle("hidden", !m); } };
+    const busy = (on) => { ["termsGateAccept", "termsGateDecline"].forEach((id) => { if ($(id)) $(id).disabled = on; }); };
+    $("termsGateAccept").addEventListener("click", async () => {
+      busy(true); err("");
+      try { await AUAuth.acceptTerms(); paint(); }
+      catch (e) { err("Soglasja ni bilo mogoče shraniti. Preveri povezavo in poskusi znova."); busy(false); }
+    });
+    $("termsGateDecline").addEventListener("click", async () => {
+      busy(true); err("");
+      try { await deleteMyAccount(); paint(); }
+      catch (e) { err(e && e.message ? e.message : "Računa ni bilo mogoče izbrisati. Poskusi znova."); busy(false); }
+    });
+    $("termsGateAccept").focus();
+  };
+  window.addEventListener("au-auth", paint);
+  paint();
+}
+
 function initAuthPage() {
   if (PAGE !== "auth") return;
   const showErr = (msg) => {
@@ -1713,8 +1761,6 @@ function initAuthPage() {
       const tab = btn.dataset.authTab;
       if ($("loginForm")) $("loginForm").classList.toggle("hidden", tab !== "login");
       if ($("registerForm")) $("registerForm").classList.toggle("hidden", tab !== "register");
-      // Na zavihku »Nov profil« potrditev že vsebuje obrazec in velja tudi za Google.
-      if ($("googleTermsWrap")) $("googleTermsWrap").classList.toggle("hidden", tab === "register");
     });
   });
   if ($("loginForm")) {
@@ -1783,7 +1829,6 @@ function initAuthPage() {
   const TERMS_KEY = "au-terms-accepted";
   const termsAccepted = () => { try { return !!localStorage.getItem(TERMS_KEY); } catch (e) { return false; } };
   const rememberTerms = () => { try { if (!localStorage.getItem(TERMS_KEY)) localStorage.setItem(TERMS_KEY, new Date().toISOString()); } catch (e) { /* ignore */ } };
-  if ($("googleTerms") && termsAccepted()) $("googleTerms").checked = true;
   if ($("regTerms") && termsAccepted()) $("regTerms").checked = true;
   if ($("registerForm")) {
     $("registerForm").addEventListener("submit", async (e) => {
@@ -1804,9 +1849,6 @@ function initAuthPage() {
   }
   if ($("googleBtn")) {
     $("googleBtn").addEventListener("click", async () => {
-      const termsBox = $("registerForm") && !$("registerForm").classList.contains("hidden") ? $("regTerms") : $("googleTerms");
-      if (termsBox && !termsBox.checked) { showErr("Za nadaljevanje z Googlom se moraš strinjati s pogoji uporabe."); termsBox.focus(); return; }
-      rememberTerms();
       try {
         await AUAuth.loginGoogle();
         showErr("");
@@ -1912,6 +1954,7 @@ function officialAuthor() {
 /* ---------- Zagon ---------- */
 async function init() {
   initChrome();
+  initTermsGate();
   syncRolesFromCloud();
   await syncProfileFromCloud();
   await syncCategoriesFromCloud();
