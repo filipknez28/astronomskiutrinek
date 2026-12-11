@@ -101,6 +101,15 @@
     {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
+    },
+    {
+      "source": "/clanek",
+      "destination": "/api/clanek"
     }
-  ]
+  ],
+  "functions": {
+    "api/clanek.js": {
+      "includeFiles": "clanek.html"
+    }
+  }
 }
