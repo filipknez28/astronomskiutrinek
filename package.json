@@ -5,7 +5,10 @@
   "main": "app.js",
   "scripts": {
     "start": "python3 -m http.server 8080 --bind 0.0.0.0",
-    "test": "node test-flow.js"
+    "test": "node test-flow.js",
+    "shell": "node scripts/sync-shell.js && node scripts/version-assets.js",
+    "shell:check": "node scripts/sync-shell.js --check && node scripts/version-assets.js --check",
+    "favicons": "node scripts/make-favicons.js"
   },
   "keywords": [
     "astronomija",

@@ -3,40 +3,64 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#06080f" />
   <title>Prijava — Astronomski Utrinek</title>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="description" content="Prijava in profil — Astronomski Utrinek." />
   <link rel="canonical" href="https://astronomskiutrinek.top/prijava" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
-  <link rel="icon" href="/assets/favicon-48.png" sizes="48x48" type="image/png" />
-  <link rel="icon" href="/assets/favicon-96.png" sizes="96x96" type="image/png" />
-  <link rel="icon" href="/assets/favicon-144.png" sizes="144x144" type="image/png" />
-  <link rel="icon" href="/assets/favicon-192.png" sizes="192x192" type="image/png" />
-  <link rel="icon" href="/assets/favicon-512.png" sizes="512x512" type="image/png" />
-  <link rel="apple-touch-icon" href="/assets/favicon-180.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="/assets/brand/mark-favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/assets/brand/favicon-48.png" sizes="48x48" type="image/png" />
+  <link rel="icon" href="/assets/brand/favicon-96.png" sizes="96x96" type="image/png" />
+  <link rel="icon" href="/assets/brand/favicon-144.png" sizes="144x144" type="image/png" />
+  <link rel="icon" href="/assets/brand/favicon-192.png" sizes="192x192" type="image/png" />
+  <link rel="icon" href="/assets/brand/favicon-512.png" sizes="512x512" type="image/png" />
+  <link rel="apple-touch-icon" href="/assets/brand/favicon-180.png" />
+  <link rel="preload" href="assets/fonts/Newsreader-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/Inter-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/fonts.css?v=62b3d1e244" />
+  <link rel="stylesheet" href="css/tokens.css?v=8556ba0df8" />
+  <link rel="stylesheet" href="css/base.css?v=167c7491f4" />
+  <link rel="stylesheet" href="css/site.css?v=360da48ca1" />
 </head>
 <body data-page="auth">
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="index.html">
-        <span class="brand-mark">
-          <img class="brand-logo" src="assets/logo-clean.png" alt="Logotip Astronomski Utrinek" />
+<!-- shell:header -->
+<header class="site-header">
+  <div class="container masthead">
+    <a class="brand" href="index.html" aria-label="Astronomski utrinek, domov">
+      <img class="brand-logo" src="assets/brand/mark.svg" alt="" width="58" height="38" />
+      <span class="brand-name">Astronomski utrinek</span>
+    </a>
+    <nav class="section-nav" id="mainNav" aria-label="Rubrike">
+      <p class="nav-heading">Rubrike</p>
+      <div class="chips" id="chips">
+        <a class="chip" href="novice.html">Vse novice</a>
+        <a class="chip" href="novice.html?k=Vesolje">Vesolje</a>
+        <a class="chip" href="novice.html?k=Planeti">Planeti</a>
+        <a class="chip" href="novice.html?k=Rakete">Rakete</a>
+        <a class="chip" href="novice.html?k=Opazovanje">Opazovanje</a>
+        <a class="chip" href="novice.html?k=Raziskave">Raziskave</a>
+      </div>
+      <div class="nav-more">
+        <span class="nav-more-links">
+          <a class="nav-more-link" data-nav="about" href="o-strani.html">O strani</a>
+          <a class="nav-more-link nav-auth-link" id="navAuthLink" href="prijava.html">Prijava</a>
         </span>
-      </a>
-      <button class="nav-toggle" type="button" aria-label="Odpri meni" aria-expanded="false" aria-controls="mainNav">
-        <span></span><span></span><span></span>
+        <span class="moon" data-moon></span>
+      </div>
+    </nav>
+    <div class="header-actions">
+      <span class="moon" id="topbarMoon"></span>
+      <a class="header-link" data-nav="about" href="o-strani.html">O strani</a>
+      <span class="auth-slot" id="authSlot"></span>
+      <button class="nav-toggle" type="button" aria-controls="mainNav" aria-expanded="false" aria-label="Odpri meni">
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
       </button>
-      <nav class="main-nav" id="mainNav" aria-label="Glavna navigacija">
-        <a href="index.html">Domov</a>
-        <a href="o-strani.html">O strani</a>
-      </nav>
     </div>
-  </header>
+  </div>
+</header>
+<script>(function(){var h=document.querySelector(".site-header"),w=window.innerWidth;if(h)h.classList.add(w<=860?"is-compact":w<=1180?"is-stacked":"is-wide");})();</script>
+<!-- /shell:header -->
 
   <main class="auth-page">
     <div class="container auth-grid">
@@ -44,6 +68,7 @@
         <p class="section-kicker">Račun</p>
         <h1>Prijava</h1>
         <p class="modal-sub">Ustvari profil za komentarje. Prijavi se lahko tudi z Google računom.</p>
+        <p class="auth-notice hidden" id="authNotice" role="status"></p>
 
         <div class="auth-tabs">
           <button type="button" class="chip is-active" data-auth-tab="login">Prijava</button>
@@ -51,19 +76,24 @@
         </div>
 
         <form id="loginForm" class="auth-form">
-          <label>E-pošta<input id="loginEmail" class="text-input" type="email" required /></label>
-          <label>Geslo<input id="loginPass" class="text-input" type="password" required /></label>
+          <label>E-pošta<input id="loginEmail" class="text-input" type="email" required autocomplete="email" /></label>
+          <label>Geslo<input id="loginPass" class="text-input" type="password" required autocomplete="current-password" /></label>
+          <button type="button" class="auth-forgot" id="forgotBtn">Pozabljeno geslo?</button>
           <button class="btn btn-primary" type="submit">Prijava</button>
         </form>
 
         <form id="registerForm" class="auth-form hidden">
           <label>Ime<input id="regName" class="text-input" type="text" required placeholder="Tvoje ime" /></label>
-          <label>E-pošta<input id="regEmail" class="text-input" type="email" required /></label>
-          <label>Geslo<input id="regPass" class="text-input" type="password" required minlength="4" /></label>
+          <label>E-pošta<input id="regEmail" class="text-input" type="email" required autocomplete="email" /></label>
+          <label>Geslo<input id="regPass" class="text-input" type="password" required minlength="6" autocomplete="new-password" /></label>
           <label class="btn btn-ghost">Slika profila
             <input id="regPhoto" type="file" accept="image/*" hidden />
           </label>
           <img id="regPreview" class="profile-avatar hidden" alt="" />
+          <label class="terms-check">
+            <input id="regTerms" type="checkbox" required />
+            <span>Strinjam se s <a href="pogoji.html" target="_blank" rel="noopener">pogoji uporabe</a> in sem prebral/a <a href="zasebnost.html" target="_blank" rel="noopener">politiko zasebnosti</a>.</span>
+          </label>
           <button class="btn btn-primary" type="submit">Ustvari profil</button>
         </form>
 
@@ -77,6 +107,7 @@
           Nadaljuj z Google
         </button>
         <p id="authError" class="error hidden"></p>
+        <p class="auth-note">Račun potrebuješ za komentiranje. Ime in slika bosta vidna ob tvojih komentarjih, e-pošte ne objavimo. Račun lahko ustvariš, če si star vsaj 15 let. Ob prvi prijavi z Googlom moraš potrditi <a href="pogoji.html">pogoje uporabe</a>. <a href="zasebnost.html#podatki">Kako ravnamo s podatki</a></p>
       </section>
 
       <section id="authUser" class="auth-card hidden">
@@ -101,19 +132,75 @@
           <a class="btn btn-ghost" href="index.html">K novicam</a>
           <button class="btn btn-danger-ghost" id="logoutBtn" type="button">Odjava</button>
         </div>
+
+        <section class="data-panel" id="tvoji-podatki" aria-labelledby="dataTitle">
+          <h2 id="dataTitle">Tvoji podatki</h2>
+          <p>Prenesi kopijo profila in komentarjev ali izbriši račun skupaj z vsemi komentarji. <a href="zasebnost.html">Zasebnost in piškotki</a></p>
+          <div class="data-actions">
+            <button class="btn btn-small" id="exportDataBtn" type="button">Prenesi moje podatke</button>
+            <button class="btn btn-small btn-danger-ghost" id="deleteAccountBtn" type="button" aria-expanded="false" aria-controls="deleteConfirm">Izbriši račun</button>
+          </div>
+          <div class="delete-confirm hidden" id="deleteConfirm">
+            <p><strong>Res izbrišem tvoj račun?</strong> Odstranili bomo profil in vse tvoje komentarje, tudi iz baze. Tega ni mogoče razveljaviti.</p>
+            <div class="data-actions">
+              <button class="btn btn-small btn-danger" id="deleteAccountConfirm" type="button">Da, izbriši račun</button>
+              <button class="btn btn-small btn-ghost" id="deleteAccountCancel" type="button">Prekliči</button>
+            </div>
+          </div>
+          <p class="data-status" id="dataStatus" role="status" aria-live="polite"></p>
+        </section>
       </section>
     </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-bottom">
-      <p class="secret-trigger">© 2026 Astronomski Utrinek. Vse pravice pridržane.</p>
-      <a class="footer-support" href="mailto:filip.knez28@gmail.com">Podpora: filip.knez28@gmail.com</a>
+<!-- shell:footer -->
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="index.html" aria-label="Astronomski Utrinek — domov">
+        <img class="brand-logo" src="assets/brand/mark.svg" alt="" width="58" height="38" />
+        <span class="brand-name">Astronomski utrinek</span>
+      </a>
+      <p>Uredniške novice iz vesolja v slovenščini: odkritja, izstrelitve, planeti in nočno nebo.</p>
     </div>
-  </footer>
+    <nav class="footer-col" aria-label="Rubrike">
+      <h4>Rubrike</h4>
+      <ul id="footerCats">
+        <li><a href="novice.html?k=Vesolje">Vesolje</a></li>
+        <li><a href="novice.html?k=Planeti">Planeti</a></li>
+        <li><a href="novice.html?k=Rakete">Rakete</a></li>
+        <li><a href="novice.html?k=Opazovanje">Opazovanje</a></li>
+        <li><a href="novice.html?k=Raziskave">Raziskave</a></li>
+      </ul>
+    </nav>
+    <nav class="footer-col" aria-label="Stran">
+      <h4>Stran</h4>
+      <ul>
+        <li><a href="index.html">Domov</a></li>
+        <li><a href="novice.html">Vse novice</a></li>
+        <li><a href="o-strani.html">O strani</a></li>
+        <li><a href="prijava.html">Prijava</a></li>
+        <li><a href="pogoji.html">Pogoji uporabe</a></li>
+        <li><a href="zasebnost.html">Zasebnost in piškotki</a></li>
+        <li><button type="button" class="footer-link-btn" data-consent-open>Nastavitve piškotkov</button></li>
+      </ul>
+    </nav>
+    <div class="footer-col">
+      <h4>Uredništvo</h4>
+      <p>Urednik: Filip Knez</p>
+      <p><a href="mailto:filip.knez28@gmail.com">filip.knez28@gmail.com</a></p>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 Astronomski Utrinek. Vse pravice pridržane.</p>
+    <p>Novice iz vesolja, vsak dan.</p>
+  </div>
+</footer>
+<!-- /shell:footer -->
 
-  <script src="firebase-config.js"></script>
-  <script src="analytics.js"></script>
+  <script src="firebase-config.js?v=77c298e76a"></script>
+  <script src="consent.js?v=15855d568c"></script>
+  <script src="analytics.js?v=c683b686d6"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script>
@@ -124,10 +211,10 @@
       }
     })();
   </script>
-  <script src="firebase.js"></script>
-  <script src="editor.js"></script>
-  <script src="auth.js"></script>
-  <script src="icons.js"></script>
-  <script src="app.js"></script>
+  <script src="firebase.js?v=3508f2fdbb"></script>
+  <script src="editor.js?v=99e327f68f"></script>
+  <script src="auth.js?v=fd1384cc1c"></script>
+  <script src="icons.js?v=884363a9ce"></script>
+  <script src="app.js?v=77499a424d"></script>
 </body>
 </html>

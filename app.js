@@ -23,6 +23,7 @@ let editingId = null;
 const CAT_KEY = "astronomski-utrinek-categories-v1";
 const DEFAULT_CATEGORIES = ["Vesolje", "Planeti", "Rakete", "Opazovanje", "Raziskave"];
 let categoriesUpdatedAt = 0;
+let navHidden = []; // rubrike, ki jih urednik ne želi v glavi (ostanejo v nogi in pri člankih)
 let categories = loadCategories();
 const OPEN_KEY = "astronomski-utrinek-open";
 const PAGE = (document.body && document.body.dataset.page) || "home";
@@ -94,52 +95,10 @@ function orgJsonLd() {
     "@type": "NewsMediaOrganization",
     name: "Astronomski Utrinek",
     url: SITE_URL + "/",
-    logo: absUrl("assets/favicon-512.png"),
+    logo: absUrl("assets/brand/favicon-512.png"),
     founder: { "@type": "Person", name: "Filip Knez" },
     inLanguage: "sl"
   };
-}
-
-function initPublicSeo() {
-  if (PAGE === "home") {
-    applySeo({
-      title: "Astronomski Utrinek — novice iz vesolja",
-      description: "Uredniške novice iz vesolja v slovenščini: odkritja, rakete, planeti in opazovanje nočnega neba.",
-      path: "/",
-      image: "assets/hero.jpg",
-      jsonLd: {
-        "@context": "https://schema.org",
-        "@graph": [
-          orgJsonLd(),
-          {
-            "@type": "WebSite",
-            name: "Astronomski Utrinek",
-            url: SITE_URL + "/",
-            inLanguage: "sl",
-            potentialAction: {
-              "@type": "SearchAction",
-              target: SITE_URL + "/novice?q={search_term_string}",
-              "query-input": "required name=search_term_string"
-            }
-          }
-        ]
-      }
-    });
-  } else if (PAGE === "news") {
-    applySeo({
-      title: "Novice — Astronomski Utrinek",
-      description: "Arhiv uredniških astronomskih novic v slovenščini.",
-      path: "/novice",
-      image: "assets/hero.jpg"
-    });
-  } else if (PAGE === "about") {
-    applySeo({
-      title: "O strani — Astronomski Utrinek",
-      description: "O uredništvu Astronomski Utrinek. Piše Filip Knez.",
-      path: "/o-strani",
-      image: "assets/filip-knez.jpg"
-    });
-  }
 }
 
 /* ---------- Pripomočki ---------- */
@@ -147,17 +106,6 @@ const $ = (id) => document.getElementById(id);
 
 function ico(name, cls) {
   return window.AUIcons && AUIcons.svg ? AUIcons.svg(name, cls) : "";
-}
-
-function catIconName(name) {
-  const n = String(name || "").toLowerCase();
-  if (n === "vse") return "grid";
-  if (/planet/.test(n)) return "planet";
-  if (/raket|izstrel/.test(n)) return "rocket";
-  if (/opaz/.test(n)) return "scope";
-  if (/razisk/.test(n)) return "atom";
-  if (/vesolj/.test(n)) return "orbit";
-  return "star";
 }
 
 function navigate(url) {
@@ -168,8 +116,38 @@ function navigate(url) {
   window.location.href = url;
 }
 
-function articleUrl(id) {
-  return "clanek.html?id=" + encodeURIComponent(id);
+/* Povezava do članka v naslovu (enako kot slugify v lib/seo.js). */
+function slugify(title) {
+  return String(title || "")
+    .toLowerCase()
+    .replace(/[čć]/g, "c").replace(/š/g, "s").replace(/ž/g, "z").replace(/đ/g, "d")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/, "") || "clanek";
+}
+/* Kanonična pot: /novica/{id}/{opis} (strežnik jo izriše z meta oznakami). */
+function articlePath(a) {
+  return "/novica/" + encodeURIComponent(a.id) + "/" + slugify(a.title);
+}
+/* Lokalno (brez Vercel funkcij) ostane clanek.html?id=…, na spletu lepa pot. */
+function prettyUrls() {
+  const h = window.location.hostname;
+  return window.location.protocol !== "file:" && !!h && !/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/.test(h);
+}
+function articleUrl(idOrArticle) {
+  const a = idOrArticle && typeof idOrArticle === "object"
+    ? idOrArticle
+    : (typeof findArticle === "function" && findArticle(idOrArticle)) || { id: idOrArticle, title: "" };
+  if (prettyUrls() && a.title) return articlePath(a);
+  return "clanek.html?id=" + encodeURIComponent(a.id);
+}
+/* Javni URL slike za meta oznake (base64 slike postreže /slika/{id}). */
+function shareImageUrl(a) {
+  const img = String((a && a.image) || "");
+  if (/^data:image\//i.test(img)) return SITE_URL + "/slika/" + encodeURIComponent(a.id);
+  return absUrl(img || "assets/hero.jpg");
 }
 
 function rememberOpen(article) {
@@ -213,6 +191,18 @@ function normalizeCats(items) {
   return out.length ? out : DEFAULT_CATEGORIES.slice();
 }
 
+/* Skrite rubrike: le obstoječe, glava pa mora obdržati vsaj eno. */
+function normalizeNavHidden(list, cats) {
+  const out = (Array.isArray(list) ? list : []).filter((n, i, arr) => cats.includes(n) && arr.indexOf(n) === i);
+  return out.length >= cats.length ? out.slice(0, cats.length - 1) : out;
+}
+function navCategories() {
+  return categories.filter((c) => !navHidden.includes(c));
+}
+function categoriesPayload() {
+  return { items: categories, navHidden: navHidden.slice(), updatedAt: categoriesUpdatedAt };
+}
+
 function loadCategories() {
   try {
     const raw = localStorage.getItem(CAT_KEY);
@@ -221,7 +211,9 @@ function loadCategories() {
       const items = Array.isArray(data) ? data : data && data.items;
       if (Array.isArray(items) && items.length) {
         categoriesUpdatedAt = Number((data && data.updatedAt) || 0);
-        return normalizeCats(items);
+        const cats = normalizeCats(items);
+        navHidden = normalizeNavHidden(data && data.navHidden, cats);
+        return cats;
       }
     }
   } catch (e) { /* ignore */ }
@@ -230,121 +222,34 @@ function loadCategories() {
 
 function saveCategoriesLocal() {
   try {
-    localStorage.setItem(CAT_KEY, JSON.stringify({
-      items: categories,
-      updatedAt: categoriesUpdatedAt
-    }));
+    localStorage.setItem(CAT_KEY, JSON.stringify(categoriesPayload()));
   } catch (e) { /* ignore */ }
 }
 
+/* Rubrike v glavi: na straneh z novicami filtrirajo na mestu, drugod vodijo v arhiv. */
 function paintChips() {
   const box = $("chips");
   if (!box) return;
   if (currentFilter !== "Vse" && !categories.includes(currentFilter)) currentFilter = "Vse";
-  const all = ["Vse"].concat(categories);
-  box.innerHTML = all.map((name) =>
-    `<button type="button" class="chip${name === currentFilter ? " is-active" : ""}" data-filter="${escapeHtml(name)}">${escapeHtml(name)}</button>`
-  ).join("");
+  // V glavi so le izbrane rubrike; trenutno izbrana skrita rubrika se pokaže, da je filter viden.
+  const all = ["Vse"].concat(categories.filter((c) => !navHidden.includes(c) || c === currentFilter));
+  const label = (name) => (name === "Vse" ? "Vse novice" : name);
+  const inPlace = !!$("feed");
+  box.innerHTML = all.map((name) => {
+    if (!inPlace) {
+      const href = name === "Vse" ? "novice.html" : "novice.html?k=" + encodeURIComponent(name);
+      return `<a class="chip" data-filter="${escapeHtml(name)}" href="${href}">${escapeHtml(label(name))}</a>`;
+    }
+    const on = name === currentFilter;
+    return `<button type="button" class="chip${on ? " is-active" : ""}" data-filter="${escapeHtml(name)}"${on ? ' aria-current="true"' : ""}>${escapeHtml(label(name))}</button>`;
+  }).join("");  queueFitHeader();
 }
 
-/* Kljukice za kategorije: članek jih lahko ima več.
-   `selected` je lahko seznam, niz ali nič — takrat ostane trenutna izbira v obrazcu. */
-function paintCategoryChecks(selected) {
-  const box = $("fCats");
-  if (!box) return;
-  const checkedNow = [...box.querySelectorAll("input[name='fCat']:checked")].map((i) => i.value);
-  let chosen;
-  if (Array.isArray(selected)) chosen = selected.map((c) => String(c || "").trim()).filter(Boolean);
-  else if (selected) chosen = [String(selected).trim()].filter(Boolean);
-  else chosen = checkedNow;
-
-  const list = categories.slice();
-  chosen.forEach((c) => { if (c && !list.includes(c)) list.push(c); });
-  if (!list.length) list.push("Vesolje");
-  const picked = chosen.filter((c) => list.includes(c));
-  const effective = picked.length ? picked : [list[0]];
-
-  box.innerHTML = list.map((c) => `
-    <label class="cat-check">
-      <input type="checkbox" name="fCat" value="${escapeHtml(c)}"${effective.includes(c) ? " checked" : ""} />
-      <span>${escapeHtml(c)}</span>
-    </label>`).join("");
-}
-
-/* Prebrane kategorije iz obrazca (prva je glavna). Vedno vsaj ena. */
-function formCategories() {
-  const box = $("fCats");
-  const picked = box
-    ? [...box.querySelectorAll("input[name='fCat']:checked")].map((i) => i.value)
-    : [];
-  return picked.length ? picked : [categories[0] || "Vesolje"];
-}
-
-function renderCatList() {
-  const ul = $("catList");
-  if (!ul) return;
-  ul.innerHTML = categories.map((c) => `
-    <li class="cat-item" data-cat="${escapeHtml(c)}">
-      <input class="text-input cat-item-name" value="${escapeHtml(c)}" aria-label="Ime kategorije" />
-      <button type="button" class="admin-item-delete" data-cat-delete="${escapeHtml(c)}"
-              title="Izbriši kategorijo" aria-label="Izbriši kategorijo">${ico("remove")}</button>
-    </li>`).join("");
-}
-
+/* Rubrike so se spremenile: osveži glavo, nogo in (v uredništvu) obrazce. */
 function paintCategoriesUI() {
   paintChips();
-  paintCategoryChecks();
-  renderCatList();
-}
-
-async function persistCategories(next, opts) {
-  opts = opts || {};
-  categories = normalizeCats(next);
-  categoriesUpdatedAt = Date.now();
-  saveCategoriesLocal();
-  const touched = [];
-
-  // Preimenovanje kategorije se prenese na vse članke (tudi tiste z več kategorijami).
-  if (opts.rename && opts.rename.from && opts.rename.to && opts.rename.from !== opts.rename.to) {
-    const from = opts.rename.from;
-    const to = opts.rename.to;
-    ownArticles = ownArticles.map((a) => {
-      const cs = catsOf(a);
-      if (!cs.includes(from)) return a;
-      const nextA = withCats(a, cs.map((c) => (c === from ? to : c)));
-      touched.push(nextA);
-      return nextA;
-    });
-  }
-
-  // Brisanje kategorije: članki ostanejo, izgubijo pa to kategorijo.
-  // Če bi članek ostal brez kategorije, dobi prvo preostalo, da je še naprej najden.
-  if (opts.remove) {
-    const gone = opts.remove;
-    const fallback = categories[0] || "";
-    ownArticles = ownArticles.map((a) => {
-      const cs = catsOf(a);
-      if (!cs.includes(gone)) return a;
-      let keep = cs.filter((c) => c !== gone);
-      if (!keep.length && fallback) keep = [fallback];
-      const nextA = withCats(a, keep);
-      touched.push(nextA);
-      return nextA;
-    });
-  }
-
-  if (touched.length) {
-    saveArticles();
-    renderAdminList();
-    renderFeed();
-    for (let i = 0; i < touched.length; i++) await saveToCloud(touched[i]);
-  }
-  paintCategoriesUI();
-  if (fbReady() && FB.saveSiteCategories) {
-    try {
-      await FB.saveSiteCategories({ items: categories, updatedAt: categoriesUpdatedAt });
-    } catch (e) { /* offline */ }
-  }
+  paintFooterCats();
+  if (typeof onAdminCategories === "function") onAdminCategories();
 }
 
 async function syncCategoriesFromCloud() {
@@ -356,68 +261,15 @@ async function syncCategoriesFromCloud() {
   const remoteTs = Number(remote && remote.updatedAt || 0);
   if (Array.isArray(remoteItems) && remoteItems.length && remoteTs >= categoriesUpdatedAt) {
     categories = normalizeCats(remoteItems);
+    navHidden = normalizeNavHidden(remote && remote.navHidden, categories);
     categoriesUpdatedAt = remoteTs;
     saveCategoriesLocal();
   } else if (categoriesUpdatedAt && fbReady() && FB.saveSiteCategories) {
     try {
-      await FB.saveSiteCategories({ items: categories, updatedAt: categoriesUpdatedAt });
+      await FB.saveSiteCategories(categoriesPayload());
     } catch (e) { /* ignore */ }
   }
   paintCategoriesUI();
-}
-
-function initCatAdmin() {
-  const form = $("catForm");
-  if (form && !form.dataset.bound) {
-    form.dataset.bound = "1";
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const input = $("catName");
-      const name = sanitizeCatName(input && input.value);
-      if (!name) return;
-      if (categories.some((c) => c.toLowerCase() === name.toLowerCase())) {
-        if (input) input.value = "";
-        return;
-      }
-      if (input) input.value = "";
-      await persistCategories(categories.concat(name));
-    });
-  }
-  if (document.body.dataset.catAdmin) return;
-  document.body.dataset.catAdmin = "1";
-  document.addEventListener("click", async (e) => {
-    const del = e.target.closest("[data-cat-delete]");
-    if (!del) return;
-    const name = del.getAttribute("data-cat-delete");
-    if (!name) return;
-    const used = ownArticles.filter((a) => catsOf(a).includes(name)).length;
-    const msg = used
-      ? `Kategorija „${name}“ je na ${used} člankih. Izbrisati? Članki ostanejo, le ta kategorija se z njih odstrani.`
-      : `Izbrisati kategorijo „${name}“?`;
-    if (!confirm(msg)) return;
-    if (categories.length <= 1) {
-      alert("Vsaj ena kategorija mora ostati.");
-      return;
-    }
-    await persistCategories(categories.filter((c) => c !== name), { remove: name });
-  });
-  document.addEventListener("change", async (e) => {
-    const input = e.target.closest(".cat-item-name");
-    if (!input) return;
-    const li = input.closest("[data-cat]");
-    const from = li && li.getAttribute("data-cat");
-    const to = sanitizeCatName(input.value);
-    if (!from || !to || to === from) {
-      input.value = from || "";
-      return;
-    }
-    if (categories.some((c) => c.toLowerCase() === to.toLowerCase() && c !== from)) {
-      alert("Ta kategorija že obstaja.");
-      input.value = from;
-      return;
-    }
-    await persistCategories(categories.map((c) => (c === from ? to : c)), { rename: { from, to } });
-  });
 }
 
 function formatDate(iso) {
@@ -468,7 +320,7 @@ function paintPublicProfile() {
     img.src = profile.avatar || DEFAULT_PROFILE.avatar;
     img.alt = profile.name || DEFAULT_PROFILE.name;
   });
-  paintProfile();
+  if (typeof paintProfile === "function") paintProfile();
 }
 
 async function persistProfile(next) {
@@ -534,33 +386,63 @@ function authorOf(a) {
   return (a && a.author) || profile.name || "Filip Knez";
 }
 
-function guessCategory(title, summary) {
-  const t = (title + " " + (summary || "")).toLowerCase();
-  if (/mars|jupiter|saturn|vener|merkur|uran|neptun|pluto|lun|planet|exoplanet|proksim|bennu|asteroid|komet|comet|titan|evrop|encelad/.test(t)) return "Planeti";
-  if (/raket|rocket|izstrel|launch|falcon|starship|ariane|soyuz|vulcan|new glenn|starlink|iss|postaja/.test(t)) return "Rakete";
-  if (/teleskop|webb|hubble|observatorij|opazov|nebo|meteor|perzeid|mrk|eclipse|superlun|zvezda|auror|polarn/.test(t)) return "Opazovanje";
-  if (/galaks|meglic|nebula|črna luknja|black hole|supernova|zvezda|kozm|dark matter|temna/.test(t)) return "Vesolje";
-  return "Raziskave";
+/* ---------- Glava, zgornja vrstica, noga ---------- */
+const MOON_CYCLE = 29.530588853;
+const MOON_REF = Date.UTC(2000, 0, 6, 18, 14); // znan mlaj
+
+/* Faza lune (0 = mlaj, 0.5 = polna luna) in osvetljenost. */
+function moonPhase(date) {
+  const days = ((date || new Date()).getTime() - MOON_REF) / 86400000;
+  const age = ((days % MOON_CYCLE) + MOON_CYCLE) % MOON_CYCLE;
+  const p = age / MOON_CYCLE;
+  const lit = Math.round(((1 - Math.cos(2 * Math.PI * p)) / 2) * 100);
+  const names = [
+    [1.84, "Mlaj"], [5.53, "Rastoči srp"], [9.22, "Prvi krajec"], [12.91, "Rastoča luna"],
+    [16.61, "Polna luna"], [20.3, "Pojemajoča luna"], [23.99, "Zadnji krajec"], [27.68, "Pojemajoči srp"]
+  ];
+  const hit = names.find((n) => age < n[0]);
+  return { p, lit, name: hit ? hit[1] : "Mlaj" };
 }
 
-/* ---------- Zvezdno nebo (subtilno) ---------- */
-function buildStarfield() {
-  const el = $("starfield");
-  if (!el) return;
-  const n = Math.min(48, Math.floor(window.innerWidth / 28));
-  const frag = document.createDocumentFragment();
-  for (let i = 0; i < n; i++) {
-    const s = document.createElement("span");
-    const size = Math.random() * 1.2 + 0.5;
-    s.style.width = size + "px";
-    s.style.height = size + "px";
-    s.style.left = Math.random() * 100 + "vw";
-    s.style.top = Math.random() * 100 + "vh";
-    s.style.animationDelay = (Math.random() * 8).toFixed(2) + "s";
-    s.style.animationDuration = (5 + Math.random() * 6).toFixed(2) + "s";
-    frag.appendChild(s);
+/* Majhna SVG ikona lune z osvetljenim delom ustrezne faze. */
+function moonSvg(p) {
+  const r = 6, c = 7;
+  const rx = (r * Math.abs(Math.cos(2 * Math.PI * p))).toFixed(2);
+  let lit;
+  if (p < 0.5) {
+    const sweep = p < 0.25 ? 0 : 1;
+    lit = `M${c} ${c - r}A${r} ${r} 0 0 1 ${c} ${c + r}A${rx} ${r} 0 0 ${sweep} ${c} ${c - r}Z`;
+  } else {
+    const sweep = p > 0.75 ? 1 : 0;
+    lit = `M${c} ${c - r}A${r} ${r} 0 0 0 ${c} ${c + r}A${rx} ${r} 0 0 ${sweep} ${c} ${c - r}Z`;
   }
-  el.appendChild(frag);
+  return `<svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".45"/><path d="${lit}" fill="#ffb454"/></svg>`;
+}
+
+function paintTopbar() {
+  const d = $("topbarDate");
+  if (d) {
+    try {
+      d.textContent = new Date().toLocaleDateString("sl-SI", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    } catch (e) { d.textContent = ""; }
+  }
+  const moons = document.querySelectorAll("#topbarMoon, [data-moon]");
+  if (moons.length) {
+    const ph = moonPhase(new Date());
+    moons.forEach((m) => {
+      m.innerHTML = `${moonSvg(ph.p)}<span>${ph.name}</span>`;
+      m.title = `Luna nocoj: ${ph.name.toLowerCase()}, osvetljena ${ph.lit} %`;
+    });
+  }
+}
+
+/* Povezave rubrik v nogi sledijo seznamu kategorij. */
+function paintFooterCats() {
+  const ul = $("footerCats");
+  if (!ul) return;
+  ul.innerHTML = categories
+    .map((c) => `<li><a href="novice.html?k=${encodeURIComponent(c)}">${escapeHtml(c)}</a></li>`)
+    .join("");
 }
 
 function initChrome() {
@@ -570,91 +452,109 @@ function initChrome() {
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
   }
+  paintTopbar();
+  paintChips();
+  paintFooterCats();
   initMobileNav();
   paintAuthNav();
   window.addEventListener("au-auth", paintAuthNav);
 }
 
+/* Glava se prilagodi vsebini: rubrike v isti vrstici, v drugi vrstici ali v meniju.
+   Odloča, ali gredo res v prostor (več rubrik, dolgo ime bralca), ne le širina zaslona. */
+const HEADER_MODES = ["is-wide", "is-stacked", "is-compact"];
+function fitHeader() {
+  const header = document.querySelector(".site-header");
+  const chips = $("chips");
+  if (!header || !chips || header.classList.contains("nav-open")) return;
+  const w = window.innerWidth || document.documentElement.clientWidth || 1440;
+  const set = (mode) => {
+    HEADER_MODES.forEach((m) => header.classList.toggle(m, m === mode));
+  };
+  const fits = () => chips.scrollWidth <= chips.clientWidth + 1;
+  const tries = w <= 860 ? ["is-compact"] : w <= 1180 ? ["is-stacked", "is-compact"] : ["is-wide", "is-stacked", "is-compact"];
+  for (let i = 0; i < tries.length; i++) {
+    set(tries[i]);
+    if (tries[i] === "is-compact" || fits()) return;
+  }
+}
+let fitHeaderQueued = false;
+function queueFitHeader() {
+  if (fitHeaderQueued) return;
+  fitHeaderQueued = true;
+  const run = () => { fitHeaderQueued = false; fitHeader(); };
+  if (window.requestAnimationFrame) requestAnimationFrame(run); else setTimeout(run, 0);
+}
+
+/* Mobilni meni: kadar so rubrike v meniju, ga odpre gumb s tremi črtami (CSS skrbi za videz). */
 function initMobileNav() {
   const header = document.querySelector(".site-header");
   const btn = document.querySelector(".nav-toggle");
   const nav = document.getElementById("mainNav");
   if (!header || !btn || !nav) return;
 
-  const home = header.querySelector(".header-inner");
-  let scrim = document.querySelector(".nav-scrim");
-  if (!scrim) {
-    scrim = document.createElement("button");
-    scrim.type = "button";
-    scrim.className = "nav-scrim";
-    scrim.setAttribute("aria-label", "Zapri meni");
-    document.body.appendChild(scrim);
-  }
-
-  const isMobile = () => {
-    try {
-      return !!(window.matchMedia && window.matchMedia("(max-width: 860px)").matches);
-    } catch (e) {
-      return false;
-    }
-  };
-
-  const placeNav = () => {
-    if (isMobile()) {
-      if (nav.parentElement !== document.body) document.body.appendChild(nav);
-    } else if (home && nav.parentElement !== home) {
-      home.appendChild(nav);
-    }
-  };
-
-  const setOpen = (open) => {
-    open = !!open && isMobile();
-    header.classList.toggle("nav-open", open);
-    nav.classList.toggle("is-open", open);
-    document.body.classList.toggle("nav-lock", open);
-    scrim.classList.toggle("is-on", open);
+  const isOpen = () => header.classList.contains("nav-open");
+  const setOpen = (open, restoreFocus) => {
+    if (open) header.style.setProperty("--hdr-bottom", Math.round(header.getBoundingClientRect().bottom) + "px");
+    header.classList.toggle("nav-open", !!open);
+    document.body.classList.toggle("nav-lock", !!open);
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     btn.setAttribute("aria-label", open ? "Zapri meni" : "Odpri meni");
+    if (open) {
+      const first = nav.querySelector(".chip.is-active, .chip");
+      if (first) first.focus({ preventScroll: true });
+    } else if (restoreFocus) {
+      btn.focus();
+    }
   };
-
-  placeNav();
-  window.addEventListener("resize", () => {
-    placeNav();
-    if (!isMobile()) setOpen(false);
-  });
 
   btn.addEventListener("click", (e) => {
     e.preventDefault();
-    e.stopPropagation();
-    setOpen(!header.classList.contains("nav-open"));
+    setOpen(!isOpen());
   });
-  scrim.addEventListener("click", () => setOpen(false));
   nav.addEventListener("click", (e) => {
-    if (e.target.closest("a")) setOpen(false);
+    if (e.target.closest("a, button") && isOpen()) setOpen(false);
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") setOpen(false);
+    if (e.key === "Escape" && isOpen()) setOpen(false, true);
   });
+  window.addEventListener("resize", () => {
+    if (isOpen() && window.innerWidth > 860) setOpen(false);
+    queueFitHeader();
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFitHeader).catch(() => {});
+  window.addEventListener("load", queueFitHeader);
+  fitHeader();
 }
 
 function paintAuthNav() {
-  const nav = document.querySelector(".main-nav");
-  if (!nav) return;
-  let slot = nav.querySelector(".auth-slot");
-  if (!slot) {
-    slot = document.createElement("span");
-    slot.className = "auth-slot";
-    nav.appendChild(slot);
-  }
+  const slot = $("authSlot") || (() => {
+    const nav = document.querySelector(".main-nav");
+    if (!nav) return null;
+    let s = nav.querySelector(".auth-slot");
+    if (!s) {
+      s = document.createElement("span");
+      s.className = "auth-slot";
+      nav.appendChild(s);
+    }
+    return s;
+  })();
+  if (!slot) return;
   const u = window.AUAuth && AUAuth.current && AUAuth.current();
+  const menuLink = $("navAuthLink");
+  if (menuLink) menuLink.textContent = u ? "Moj profil" : "Prijava";
+  if (menuLink) menuLink.classList.toggle("is-user", !!u);
   if (u) {
+    const initial = escapeHtml((String(u.name || "?").trim()[0] || "?").toUpperCase());
     const av = u.avatar
-      ? `<img src="${escapeHtml(u.avatar)}" alt="">`
-      : "";
-    slot.innerHTML = `<a class="nav-user" href="prijava.html">${av}<span>${escapeHtml(u.name)}</span></a>`;
+      ? `<img src="${escapeHtml(u.avatar)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'nav-initial',textContent:'${initial}'}))">`
+      : `<i class="nav-initial" aria-hidden="true">${initial}</i>`;
+    const first = String(u.name || "").trim().split(/\s+/)[0] || "Profil";
+    slot.innerHTML = `<a class="nav-user" href="prijava.html" title="${escapeHtml(u.name)}" aria-label="Tvoj profil: ${escapeHtml(u.name)}">${av}<span>${escapeHtml(first)}</span></a>`;
   } else {
     slot.innerHTML = `<a href="prijava.html">Prijava</a>`;
   }
+  queueFitHeader();
 }
 
 function imageFocus(a) {
@@ -673,44 +573,7 @@ function applyFocus(el, a) {
   el.style.transformOrigin = f.x + "% " + f.y + "%";
 }
 
-/* ---------- Prikaz ob prihodu (scroll reveal) ---------- */
-let revealObserver = null;
-function initReveal() {
-  const els = document.querySelectorAll(".reveal:not(.is-visible)");
-  if (!els.length) return;
-  if (!("IntersectionObserver" in window)) {
-    els.forEach((el) => el.classList.add("is-visible"));
-    return;
-  }
-  if (!revealObserver) {
-    revealObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((en) => {
-          if (en.isIntersecting) {
-            en.target.classList.add("is-visible");
-            revealObserver.unobserve(en.target);
-          }
-        });
-      },
-      { threshold: 0.06, rootMargin: "0px 0px -24px 0px" }
-    );
-  }
-  els.forEach((el) => revealObserver.observe(el));
-}
-
-/* ---------- Viri novic (API + zaloga) ---------- */
-async function fetchJson(url, ms = 9000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try {
-    const res = await fetch(url, { signal: ctrl.signal });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
+/* ---------- Izbor urednika ---------- */
 function pickFeatured() {
   const visible = allArticles().filter(isPublicVisible);
   // Ročno označena novica (⭐ v nadzorni plošči) je izbor urednika; sicer najnovejša.
@@ -771,14 +634,73 @@ function matchesFilters(a) {
   return true;
 }
 
+/* Kartica novice — enaka v mreži, rubrikah in pri "Več o temi". */
+function cardHtml(a) {
+  const cats = catsOf(a);
+  const badges = cats.length
+    ? `<div class="card-badges">${cats.map((c) => `<span class="badge">${escapeHtml(c)}</span>`).join("")}</div>`
+    : "";
+  const focus = imageFocus(a);
+  const img = a.image
+    ? `<img src="${escapeHtml(a.image)}" alt="${escapeHtml(a.title)}" loading="lazy"
+           style="object-position:${focus.x}% ${focus.y}%;transform:scale(${focus.z});transform-origin:${focus.x}% ${focus.y}%"
+           onerror="this.parentElement.classList.add('no-img'); this.remove();" />`
+    : "";
+  return `
+    <a class="news-card" data-id="${escapeHtml(a.id)}" href="${articleUrl(a)}"
+       aria-label="Preberi: ${escapeHtml(a.title)}">
+      <div class="card-img ${img ? "" : "no-img"}">${img}</div>
+      <div class="card-body">
+        ${badges}
+        <h3>${escapeHtml(a.title)}</h3>
+        <p>${escapeHtml(a.summary)}</p>
+        <div class="card-meta meta"><time>${formatDate(a.date)}</time><span class="card-byline">${escapeHtml(authorOf(a))}</span></div>
+      </div>
+    </a>`;
+}
+
+/* Klik na kartico odpre članek prek predpomnilnika (takojšen prikaz). */
+function bindCards(root) {
+  if (!root) return;
+  root.querySelectorAll(".news-card, .side-item").forEach((card) => {
+    card.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      openArticle(card.dataset.id);
+    });
+  });
+}
+
+const FEED_PAGE = 9;
+let feedLimit = FEED_PAGE;
+const HIGHLIGHT_MIN = 5; // od toliko novic naprej naslovnica dobi stranski seznam
+
+function isDefaultView() {
+  return currentFilter === "Vse" && !searchTerm;
+}
+
+/* Novice, ki so na naslovnici že izpostavljene (glavna zgodba + stranski seznam). */
+function highlightIds() {
+  if (PAGE !== "home" || !isDefaultView()) return [];
+  const visible = allArticles().filter(isPublicVisible);
+  if (visible.length < HIGHLIGHT_MIN || !featured) return [];
+  return [featured.id].concat(visible.filter((a) => a.id !== featured.id).slice(0, 3).map((a) => a.id));
+}
+
+function nPlural(n) {
+  return n === 1 ? "novica" : n === 2 ? "novici" : n === 3 || n === 4 ? "novice" : "novic";
+}
+
 function renderFeed() {
   const feed = $("feed");
   if (!feed) return;
   const list = allArticles().filter(isPublicVisible).filter(matchesFilters);
   const info = $("feedInfo");
+  const more = $("feedMore");
 
   if (list.length === 0) {
     feed.innerHTML = "";
+    if (more) more.classList.add("hidden");
     const total = allArticles().length;
     // Dokler oblak še ni odgovoril, ne trdimo, da novic ni — prikažemo nalaganje.
     const loading = !total && !cloudSyncDone && fbReady();
@@ -787,9 +709,7 @@ function renderFeed() {
       : total
         ? "Ni zadetkov za izbrani filter ali iskalni niz."
         : "Še ni objavljenih novic. Prva prihaja kmalu!";
-    if (info) info.textContent = loading
-      ? "Nalagam novice …"
-      : (total ? emptyMsg : "Filip Knez");
+    if (info) info.textContent = loading ? "Nalagam novice …" : (total ? emptyMsg : "Filip Knez");
     if ($("feedStatus")) {
       if (loading) {
         $("feedStatus").classList.add("hidden");
@@ -799,91 +719,112 @@ function renderFeed() {
         $("feedStatus").innerHTML = art + "<p>" + emptyMsg + "</p>";
       }
     }
+    renderRails();
     return;
   }
   if ($("feedStatus")) $("feedStatus").classList.add("hidden");
 
-  feed.innerHTML = list
-    .map((a) => {
-      // Značke so kategorije — vse novice so uredniške, zato značke „Uredniška“ ni več.
-      const badges = catsOf(a).length
-        ? `<div class="card-badges">` +
-          catsOf(a).map((c) => `<span class="badge">${escapeHtml(c)}</span>`).join("") +
-          `</div>`
-        : "";
-      const focus = imageFocus(a);
-      const img = a.image
-        ? `<img src="${escapeHtml(a.image)}" alt="${escapeHtml(a.title)}" loading="lazy"
-               style="object-position:${focus.x}% ${focus.y}%;transform:scale(${focus.z});transform-origin:${focus.x}% ${focus.y}%"
-               onerror="this.parentElement.classList.add('no-img'); this.remove();" />`
-        : "";
-      return `
-      <a class="news-card reveal" data-id="${escapeHtml(a.id)}" href="${articleUrl(a.id)}"
-         aria-label="Preberi: ${escapeHtml(a.title)}">
-        <div class="card-img ${img ? "" : "no-img"}">
-          ${img}
-          ${badges}
-        </div>
-        <div class="card-body">
-          <time>${formatDate(a.date)}</time>
-          <p class="card-byline">${escapeHtml(authorOf(a))}</p>
-          <h3>${escapeHtml(a.title)}</h3>
-          <p>${escapeHtml(a.summary)}</p>
-          <span class="read-more">Preberi zgodbo</span>
-        </div>
-      </a>`;
-    })
-    .join("");
+  // Na naslovnici izpostavljene novice ne ponavljamo v mreži.
+  const skip = highlightIds();
+  const rest = skip.length ? list.filter((a) => !skip.includes(a.id)) : list;
+  const shown = rest.slice(0, feedLimit);
+  feed.innerHTML = shown.map(cardHtml).join("");
+  if (more) more.classList.toggle("hidden", rest.length <= shown.length);
+  const section = $("feedSection");
+  if (section) section.classList.toggle("hidden", skip.length > 0 && rest.length === 0);
 
-  // Vse objavljene novice so uredniške — prikaži le preprost števec in avtorja.
-  const nPlural = (n) => (n === 1 ? "novica" : n === 2 ? "novici" : n === 3 || n === 4 ? "novice" : "novic");
-  if (info) {
-    info.textContent = `${list.length} ${nPlural(list.length)} • Filip Knez`;
+  if (info) info.textContent = `${list.length} ${nPlural(list.length)} • Filip Knez`;
+
+  bindCards(feed);
+  renderSide();
+  renderRails();
+}
+
+/* Stranski seznam ob glavni zgodbi: naslednje tri najnovejše. */
+function renderSide() {
+  const box = $("latestSide");
+  if (!box) return;
+  const ids = highlightIds().slice(1);
+  // Brez stranskega seznama je glavna zgodba vodoravna (slika levo, besedilo desno).
+  if (box.parentElement) box.parentElement.classList.toggle("is-solo", !ids.length);
+  if (!ids.length) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
   }
+  const items = ids.map(findArticle).filter(Boolean);
+  box.innerHTML = `<h2 class="side-head">Zadnje novice</h2>` + items.map((a) => {
+    const f = imageFocus(a);
+    const thumb = a.image
+      ? `<div class="side-thumb"><img src="${escapeHtml(a.image)}" alt="" loading="lazy" style="object-position:${f.x}% ${f.y}%" onerror="this.remove()" /></div>`
+      : `<div class="side-thumb card-img no-img"></div>`;
+    return `
+      <a class="side-item" data-id="${escapeHtml(a.id)}" href="${articleUrl(a)}">
+        <div>
+          <span class="badge">${escapeHtml(catsOf(a)[0] || "")}</span>
+          <h3>${escapeHtml(a.title)}</h3>
+          <time class="meta">${formatDate(a.date)}</time>
+        </div>
+        ${thumb}
+      </a>`;
+  }).join("");
+  box.classList.remove("hidden");
+  bindCards(box);
+}
 
-  feed.querySelectorAll(".news-card").forEach((card) => {
-    card.addEventListener("click", (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      openArticle(card.dataset.id);
-    });
-  });
-
-  initReveal();
+/* Rubrike na naslovnici: za vsako kategorijo do tri novice. */
+function renderRails() {
+  const box = $("rails");
+  if (!box) return;
+  const visible = allArticles().filter(isPublicVisible);
+  if (!isDefaultView() || visible.length < 12) {
+    box.innerHTML = "";
+    return;
+  }
+  // Največ tri rubrike, v vsaki le novice, ki niso že v mreži zgoraj.
+  const above = new Set(highlightIds().concat(visible.filter((a) => !highlightIds().includes(a.id)).slice(0, feedLimit).map((a) => a.id)));
+  let shown = 0;
+  box.innerHTML = categories.map((c) => {
+    if (shown >= 3) return "";
+    const items = visible.filter((a) => catsOf(a).includes(c) && !above.has(a.id)).slice(0, 3);
+    if (items.length < 2) return "";
+    shown++;
+    return `
+      <section class="rail" aria-label="${escapeHtml(c)}">
+        <div class="rail-head"><h2>${escapeHtml(c)}</h2><a href="novice.html?k=${encodeURIComponent(c)}">Vse iz rubrike</a></div>
+        <div class="news-grid">${items.map(cardHtml).join("")}</div>
+      </section>`;
+  }).join("");
+  bindCards(box);
 }
 
 function renderFeatured() {
   if (!$("featuredTitle")) return;
-  const card = $("featuredCard");
+  const summary = $("featuredSummary");
   if (!featured) {
     if ($("featuredImg")) $("featuredImg").src = "assets/hero.jpg";
     $("featuredTitle").textContent = "Astronomski Utrinek";
     if ($("featuredBadge")) $("featuredBadge").textContent = "Novice iz vesolja";
+    if (summary) summary.textContent = "Uredniške novice iz vesolja v slovenščini: odkritja, izstrelitve, planeti in nočno nebo.";
     if ($("featuredMeta")) $("featuredMeta").textContent = "Uredništvo Filipa Kneza";
-    if (card) {
-      card.onclick = null;
-      card.onkeydown = null;
-      card.removeAttribute("tabindex");
-      card.removeAttribute("role");
-      card.setAttribute("aria-label", "Astronomski Utrinek");
-    }
+    if ($("featuredLink")) { $("featuredLink").href = "novice.html"; $("featuredLink").onclick = null; }
     return;
   }
   $("featuredImg").src = featured.image || "assets/hero.jpg";
+  $("featuredImg").alt = featured.title;
   applyFocus($("featuredImg"), featured);
   $("featuredTitle").textContent = featured.title;
   if ($("featuredBadge")) $("featuredBadge").textContent = "Izbor urednika";
+  if (summary) summary.textContent = featured.summary || "";
   $("featuredMeta").textContent = featured.date
-    ? formatDate(featured.date) + " · " + authorOf(featured)
+    ? authorOf(featured) + ", " + formatDate(featured.date)
     : authorOf(featured);
-  if (!card) return;
-  card.setAttribute("tabindex", "0");
-  card.setAttribute("role", "link");
-  card.setAttribute("aria-label", "Odpri izbrano novico");
-  card.onclick = () => openArticle(featured.id);
-  card.onkeydown = (e) => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openArticle(featured.id); }
-  };
+  // Prava povezava (iskalniki ji sledijo); klik si zapomni članek za takojšen prikaz.
+  const link = $("featuredLink");
+  if (!link) return;
+  const current = featured;
+  link.href = articleUrl(current);
+  link.onclick = () => rememberOpen(current);
 }
 
 function findArticle(id) {
@@ -898,20 +839,20 @@ function paintArticle(a) {
   if (!a || !$("articleModalTitle")) return;
   applySeo({
     title: a.title + " — Astronomski Utrinek",
-    description: String(a.summary || a.title).slice(0, 160),
-    path: "/clanek?id=" + encodeURIComponent(a.id),
-    image: a.image || "assets/hero.jpg",
+    description: String(a.metaDescription || a.summary || a.title).slice(0, 160),
+    path: articlePath(a),
+    image: shareImageUrl(a),
     type: "article",
     jsonLd: {
       "@context": "https://schema.org",
       "@type": "NewsArticle",
       headline: a.title,
       description: a.summary || a.title,
-      image: [absUrl(a.image || "assets/hero.jpg")],
+      image: [shareImageUrl(a)],
       datePublished: a.date,
       author: { "@type": "Person", name: authorOf(a) },
       publisher: orgJsonLd(),
-      mainEntityOfPage: SITE_URL + "/clanek?id=" + encodeURIComponent(a.id),
+      mainEntityOfPage: SITE_URL + articlePath(a),
       inLanguage: "sl"
     }
   });
@@ -929,6 +870,9 @@ function paintArticle(a) {
   if ($("articleModalSummary")) $("articleModalSummary").textContent = a.summary || "";
   if ($("articleModalContent")) $("articleModalContent").innerHTML = renderRich(a.content);
   paintByline(a);
+  paintReadTime(a);
+  paintShare(a);
+  renderRelated(a);
   const link = $("articleModalLink");
   if (link) {
     if (a.sourceUrl) {
@@ -939,6 +883,74 @@ function paintArticle(a) {
       link.classList.add("hidden");
     }
   }
+}
+
+/* Čas branja (približno 200 besed na minuto). */
+function paintReadTime(a) {
+  const el = $("articleReadTime");
+  if (!el) return;
+  const text = String(a.content || "").replace(/<[^>]+>/g, " ") + " " + (a.summary || "");
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const min = Math.max(1, Math.round(words / 200));
+  el.textContent = `${min} min branja`;
+}
+
+function paintShare(a) {
+  const url = SITE_URL + articlePath(a);
+  const x = $("shareX");
+  if (x) x.href = "https://x.com/intent/tweet?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(a.title || "");
+  const fb = $("shareFb");
+  if (fb) fb.href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url);
+  const copy = $("shareCopy");
+  if (copy && !copy.dataset.bound) {
+    copy.dataset.bound = "1";
+    copy.addEventListener("click", async () => {
+      const link = copy.dataset.url || url;
+      try {
+        await navigator.clipboard.writeText(link);
+        copy.textContent = "Kopirano ✓";
+      } catch (e) {
+        window.prompt("Kopiraj povezavo:", link);
+      }
+      setTimeout(() => { copy.textContent = "Kopiraj povezavo"; }, 1800);
+    });
+  }
+  if (copy) copy.dataset.url = url;
+}
+
+/* Več o temi: novice z isto rubriko, sicer najnovejše. */
+function renderRelated(a) {
+  const box = $("relatedBox");
+  const grid = $("relatedGrid");
+  if (!box || !grid) return;
+  const cats = catsOf(a);
+  const others = allArticles().filter((x) => x.id !== a.id && isPublicVisible(x));
+  const same = others.filter((x) => catsOf(x).some((c) => cats.includes(c)));
+  const pick = same.concat(others.filter((x) => !same.includes(x))).slice(0, 3);
+  if (!pick.length) {
+    box.classList.add("hidden");
+    grid.innerHTML = "";
+    return;
+  }
+  grid.innerHTML = pick.map(cardHtml).join("");
+  box.classList.remove("hidden");
+  bindCards(grid);
+}
+
+/* Vrstica napredka branja na vrhu strani članka. */
+function initReadProgress() {
+  const bar = document.querySelector("#readProgress span");
+  const body = $("articleModalContent");
+  if (!bar || !body) return;
+  const update = () => {
+    const r = body.getBoundingClientRect();
+    const total = r.height - window.innerHeight * 0.6;
+    const done = Math.min(1, Math.max(0, -r.top / (total > 0 ? total : 1)));
+    bar.style.width = (done * 100).toFixed(1) + "%";
+  };
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", update);
+  update();
 }
 
 
@@ -957,7 +969,7 @@ function paintByline(a) {
     <img src="${escapeHtml(avatar)}" alt="${escapeHtml(name)}" />
     <div>
       <strong>${escapeHtml(name)}</strong>
-      <span>${escapeHtml(catsLabel(a) || a.category || "")} · ${escapeHtml(formatDate(a.date))}</span>
+      <span>${escapeHtml(a.author && a.author !== profile.name ? "Avtor" : (profile.role || "Urednik"))}${a.editedAt ? `, posodobljeno ${escapeHtml(formatDate(a.editedAt))}` : ""}</span>
     </div>`;
 }
 
@@ -975,15 +987,19 @@ function openArticle(id) {
 
 async function renderArticlePage() {
   const params = new URLSearchParams(window.location.search);
-  const id = params.get("id");
+  const fromPath = window.location.pathname.match(/^\/novica\/([^/]+)/);
+  const id = params.get("id") || (fromPath ? decodeURIComponent(fromPath[1]) : null);
   const cached = recalledOpen();
   if (cached && (!id || cached.id === id)) paintArticle(cached);
   pickFeatured();
   await syncFromCloud();
   pickFeatured();
-  const a = (id && findArticle(id)) || (cached && findArticle(cached.id)) || cached;
+  let a = (id && findArticle(id)) || (cached && findArticle(cached.id)) || cached;
+  // Osnutkov in še neobjavljenih člankov bralci ne vidijo niti z neposredno povezavo.
+  if (a && !isPublicVisible(a) && !isOwner()) a = null;
   if (a) {
     paintArticle(a);
+    countView(a);
     await initComments(a.id);
   } else if ($("articleModalTitle")) {
     $("articleModalTitle").textContent = "Članka ni mogoče najti";
@@ -993,17 +1009,15 @@ async function renderArticlePage() {
   }
 }
 
-function showModal(id) {
-  const el = $(id);
-  if (!el) return;
-  el.classList.remove("hidden");
-  el.setAttribute("aria-hidden", "false");
-}
-function hideModal(id) {
-  const el = $(id);
-  if (!el) return;
-  el.classList.add("hidden");
-  el.setAttribute("aria-hidden", "true");
+/* Števec ogledov: en ogled na članek na obisk (zavihek); urednikovi ogledi se ne štejejo. */
+function countView(a) {
+  if (!a || !a.id || isOwner() || !isPublicVisible(a)) return;
+  const key = "au-viewed-" + a.id;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch (e) { /* zasebni način */ }
+  if (fbReady() && FB.hitView) FB.hitView(a.id).catch(() => { /* offline */ });
 }
 
 /* ---------- Skriti sprožilec je odstranjen — uredništvo se odpre z Google prijavo ---------- */
@@ -1024,58 +1038,6 @@ function isOwner() {
 /* Združljivost: prejšnji isAdmin = dostop do uredništva. */
 function isAdmin() {
   return isOwner();
-}
-
-function initEditorLogin() {
-  const err = $("loginError");
-  const showErr = (msg) => {
-    if (!err) return;
-    err.textContent = msg || "";
-    err.classList.toggle("hidden", !msg);
-  };
-  const googleBtn = $("googleLoginBtn");
-  if (googleBtn) {
-    googleBtn.addEventListener("click", async () => {
-      if (!window.AUAuth || !AUAuth.googleReady()) {
-        showErr("Google prijava ni na voljo — preveri Firebase nastavitve (apiKey/authDomain).");
-        return;
-      }
-      googleBtn.disabled = true;
-      showErr("");
-      try {
-        const u = await AUAuth.loginGoogle();
-        if (u === null) return; // preusmeritev na Google — nadaljujemo po vrnitvi
-        if (isOwner()) {
-          enterEditor();
-        } else {
-          showErr("Ta račun (" + (u.email || "brez e-pošte") + ") ni uredniški. Prijavi se z " + editorEmailList().join(", ") + ".");
-        }
-      } catch (e) {
-        showErr(e.message || "Prijava ni uspela.");
-      } finally {
-        googleBtn.disabled = false;
-      }
-    });
-  }
-  // Če je Google seja že obnovljena (npr. po preusmeritvi), odpri nadzorno ploščo.
-  window.addEventListener("au-auth", () => {
-    if (isOwner() && $("adminPanel") && $("adminPanel").classList.contains("hidden")) enterEditor();
-  });
-}
-
-function enterEditor() {
-  const u = currentUser();
-  if (u) {
-    // Urednik v oblaku vedno velja za admina (vidno tudi v seznamu uporabnikov).
-    roles[u.id] = { ...(roles[u.id] || getRoleForUser(u.id)), role: "admin" };
-    saveLocalRoles();
-    if (fbReady() && FB.saveRole) {
-      FB.saveRole(u.id, { ...roles[u.id], email: u.email, name: u.name, updatedAt: Date.now() })
-        .catch(() => { /* offline */ });
-    }
-  }
-  hideModal("loginModal");
-  openAdmin();
 }
 
 /* ---------- Firebase oblak (opcijsko — glej firebase.js) ---------- */
@@ -1135,453 +1097,44 @@ async function syncFromCloud() {
   }
 }
 
-async function saveToCloud(article) {
-  if (!fbReady()) {
-    setCloudStatus("not-configured");
-    return;
-  }
-  try {
-    await FB.saveArticle(article);
-    setCloudStatus("online");
-  } catch (e) {
-    setCloudStatus("offline");
-  }
-}
-
-async function deleteFromCloud(id) {
-  if (!fbReady()) {
-    setCloudStatus("not-configured");
-    return;
-  }
-  try {
-    await FB.deleteArticle(id);
-    setCloudStatus("online");
-  } catch (e) {
-    setCloudStatus("offline");
-  }
-}
-
-/* ---------- Skrbniški meni: pisanje in upravljanje člankov ---------- */
-function openAdmin() {
-  editingId = null;
-  hideModal("loginModal");
-  showModal("adminPanel");
-  const emailEl = $("ownerEmail");
-  if (emailEl) {
-    const u = currentUser();
-    if (u && u.email) {
-      emailEl.textContent = u.email;
-      emailEl.classList.remove("hidden");
-    } else {
-      emailEl.textContent = "";
-      emailEl.classList.add("hidden");
-    }
-  }
-  document.body.classList.add("portal-open");
-  resetForm();
-  renderAdminList();
-  initPortal();
-  switchPortalTab(portalTab || "dashboard");
-  setCloudStatus(cloudStatus);
-  refreshPortal();
-}
-
-function statusMeta(a) {
-  if (!a) return { label: "", cls: "" };
-  if (a.status === "draft") return { label: "Osnutek", cls: "status-draft" };
-  if (a.status === "scheduled") {
-    const t = new Date(a.publishAt || "").getTime();
-    const future = !t || t > Date.now();
-    return { label: future ? "Načrtovano" : "Načrtovano (pripravljeno)", cls: "status-scheduled" };
-  }
-  return { label: "Objavljeno", cls: "status-published" };
-}
-
-function renderAdminList() {
-  const ul = $("adminList");
-  if (!ul) return;
-  // V meniju so samo članki, ki so že objavljeni (osnutki in prihodnje objave ostanejo skriti).
-  const sorted = [...ownArticles].filter(isPublicVisible).sort((a, b) => (a.date < b.date ? 1 : -1));
-  ul.innerHTML = sorted
-    .map((a) => {
-      const st = statusMeta(a);
-      // Vse shranjene novice so objavljene — značka se pokaže le pri posebnih statusih.
-      const badge = st.cls !== "status-published" ? `<span class="admin-status ${st.cls}">${st.label}</span>` : "";
-      const isPick = !!a.featured;
-      const starTitle = isPick
-        ? "Odstrani z naslovnice (ni več izbor urednika)"
-        : "Označi kot izbor urednika (velik heroj na naslovnici)";
-      return `
-      <li class="admin-list-item ${a.id === editingId ? "is-editing" : ""}" data-id="${escapeHtml(a.id)}">
-        <button type="button" class="admin-item-star${isPick ? " is-on" : ""}" data-feature="${escapeHtml(a.id)}"
-                aria-pressed="${isPick ? "true" : "false"}" title="${starTitle}"
-                aria-label="${starTitle}">${ico("star")}</button>
-        <div class="admin-item-text">
-          <h5>${escapeHtml(a.title)} ${badge}${isPick ? `<span class="admin-status status-pick">Izbor urednika</span>` : ""}</h5>
-          <p>${escapeHtml(catsLabel(a, " · "))} • ${formatDate(a.date)}</p>
-        </div>
-        <button class="admin-item-delete" data-delete="${escapeHtml(a.id)}"
-                title="Izbriši članek" aria-label="Izbriši članek">${ico("trash")}</button>
-      </li>`;
-    })
-    .join("");
-  if ($("adminListEmpty")) {
-    $("adminListEmpty").textContent = "Še ni objavljenih člankov. Napiši prvo novico in klikni Objavi!";
-    $("adminListEmpty").classList.toggle("hidden", sorted.length > 0);
-  }
-
-  ul.querySelectorAll(".admin-list-item").forEach((li) => {
-    li.addEventListener("click", (e) => {
-      if (e.target.closest("[data-delete]")) return; // klik na koš za brisanje
-      if (e.target.closest("[data-feature]")) return; // klik na zvezdico (izbor urednika)
-      loadIntoForm(li.dataset.id);
-    });
-  });
-
-  // ⭐ Izbor urednika: hkrati je označen največ en članek.
-  ul.querySelectorAll("[data-feature]").forEach((btn) => {
-    btn.addEventListener("click", async (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      await toggleFeatured(btn.getAttribute("data-feature"));
-    });
-  });
-}
-
-/* Označi/odznači članek kot izbor urednika in prejšnjo izbiro samodejno odznači. */
-async function toggleFeatured(id) {
-  const target = ownArticles.find((a) => a.id === id);
-  if (!target) return;
-  const next = !target.featured;
-  const touched = [];
-  ownArticles = ownArticles.map((a) => {
-    const should = a.id === id ? next : false;
-    if (!!a.featured === should) return a;
-    const updated = { ...a, featured: should };
-    touched.push(updated);
-    return updated;
-  });
-  saveArticles();
-  renderAdminList();
-  pickFeatured();
-  renderFeatured();
-  renderFeed();
-  for (let i = 0; i < touched.length; i++) await saveToCloud(touched[i]);
-}
-
-function toLocalInputValue(iso) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-function syncSchedWrap() {
-  const sel = $("fStatus");
-  const wrap = $("schedWrap");
-  if (!sel || !wrap) return;
-  wrap.classList.toggle("hidden", sel.value !== "scheduled");
-}
-
-function loadIntoForm(id) {
-  const a = ownArticles.find((x) => x.id === id);
-  if (!a) return;
-  editingId = a.id;
-  $("formTitle").textContent = "Urejanje: " + a.title;
-  if ($("publishBtn")) $("publishBtn").textContent = "Popravi";
-  $("fTitle").value = a.title;
-  paintCategoryChecks(catsOf(a));
-  $("fImage").value = a.image || "";
-  if ($("fImageX")) $("fImageX").value = imageFocus(a).x;
-  if ($("fImageY")) $("fImageY").value = imageFocus(a).y;
-  if ($("fImageZ")) $("fImageZ").value = imageFocus(a).z;
-  $("fSummary").value = a.summary || "";
-  $("fContent").value = a.content || "";
-  if (window.__rich) window.__rich.set(a.content || "");
-  const st = a.status || "published";
-  if ($("fStatus")) {
-    $("fStatus").value = st === "draft" ? "draft" : (st === "scheduled" ? "scheduled" : "published");
-    syncSchedWrap();
-  }
-  if ($("fPublishAt")) {
-    $("fPublishAt").value = toLocalInputValue(a.publishAt || "");
-  }
-  updateCoverPreview(a.image || "", imageFocus(a));
-  renderAdminList();
-  $("fTitle").focus();
-}
-
-function resetForm() {
-  editingId = null;
-  if ($("formTitle")) $("formTitle").textContent = "Nova novica";
-  if ($("publishBtn")) $("publishBtn").textContent = "Objavi";
-  if ($("fTitle")) $("fTitle").value = "";
-  // Privzeto je obkljukana prva kategorija.
-  paintCategoryChecks([categories[0] || "Vesolje"]);
-  if ($("fImage")) $("fImage").value = "";
-  if ($("fImageX")) $("fImageX").value = "50";
-  if ($("fImageY")) $("fImageY").value = "50";
-  if ($("fImageZ")) $("fImageZ").value = "1";
-  if ($("fSummary")) $("fSummary").value = "";
-  if ($("fContent")) $("fContent").value = "";
-  if (window.__rich) window.__rich.set("");
-  if ($("fStatus")) { $("fStatus").value = "published"; syncSchedWrap(); }
-  if ($("fPublishAt")) $("fPublishAt").value = "";
-  updateCoverPreview("");
-  renderAdminList();
-}
-
-
-function updateCoverPreview(src, focus) {
-  const img = $("coverPreview");
-  const studio = $("cropStudio");
-  if (!img) return;
-  if (src) {
-    img.src = src;
-    img.classList.remove("hidden");
-    if (studio) studio.classList.remove("hidden");
-    applyFocus(img, focus || {
-      imageX: $("fImageX") && $("fImageX").value,
-      imageY: $("fImageY") && $("fImageY").value,
-      imageZ: $("fImageZ") && $("fImageZ").value
-    });
-  } else {
-    img.removeAttribute("src");
-    if (studio) studio.classList.add("hidden");
-  }
-}
-
-function initCrop() {
-  const stage = $("cropStage");
-  const img = $("coverPreview");
-  const zoom = $("cropZoom");
-  if (!stage || !img) return;
-  let drag = null;
-  const read = () => ({
-    x: Number(($("fImageX") && $("fImageX").value) || 50),
-    y: Number(($("fImageY") && $("fImageY").value) || 50),
-    z: Number(($("fImageZ") && $("fImageZ").value) || 1)
-  });
-  const write = (f) => {
-    if ($("fImageX")) $("fImageX").value = String(Math.max(0, Math.min(100, f.x)));
-    if ($("fImageY")) $("fImageY").value = String(Math.max(0, Math.min(100, f.y)));
-    if ($("fImageZ")) $("fImageZ").value = String(f.z);
-    if (zoom) zoom.value = String(Math.round(f.z * 100));
-    applyFocus(img, { imageX: f.x, imageY: f.y, imageZ: f.z });
-  };
-  stage.addEventListener("pointerdown", (e) => {
-    if (!img.getAttribute("src")) return;
-    const f = read();
-    drag = { sx: e.clientX, sy: e.clientY, x: f.x, y: f.y, z: f.z };
-    stage.setPointerCapture(e.pointerId);
-  });
-  stage.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const dx = (e.clientX - drag.sx) / Math.max(stage.clientWidth, 1) * 100;
-    const dy = (e.clientY - drag.sy) / Math.max(stage.clientHeight, 1) * 100;
-    write({ x: drag.x - dx, y: drag.y - dy, z: drag.z });
-  });
-  const stop = () => { drag = null; };
-  stage.addEventListener("pointerup", stop);
-  stage.addEventListener("pointercancel", stop);
-  if (zoom) {
-    zoom.addEventListener("input", () => {
-      const f = read();
-      write({ x: f.x, y: f.y, z: Number(zoom.value) / 100 });
-    });
-  }
-}
-
-function paintProfile() {
-  if ($("profileName")) $("profileName").textContent = profile.name;
-  if ($("profileAvatar")) $("profileAvatar").src = profile.avatar;
-  if (typeof paintPortalIdentity === "function") paintPortalIdentity();
-}
-
-function initComposer() {
-  const area = $("fContent");
-  const surface = $("richEditor");
-  const bar = $("editorToolbar");
-  if (area && surface && window.AUEditor) {
-    window.__rich = AUEditor.bind(area, surface, bar);
-  }
-  initCrop();
-  const cover = $("fImage");
-  if (cover) {
-    cover.addEventListener("input", () => updateCoverPreview(cover.value.trim()));
-  }
-  const file = $("coverFile");
-  if (file) {
-    file.addEventListener("change", () => {
-      const f = file.files && file.files[0];
-      file.value = "";
-      if (!f) return;
-      const run = async () => {
-        const src = window.AUEditor && AUEditor.compressImage
-          ? await AUEditor.compressImage(f)
-          : await new Promise((res) => {
-              const r = new FileReader();
-              r.onload = () => res(r.result);
-              r.readAsDataURL(f);
-            });
-        if (cover) cover.value = src;
-        updateCoverPreview(src);
-      };
-      run();
-    });
-  }
-  const photo = $("profilePhoto");
-  if (photo) {
-    photo.addEventListener("change", () => {
-      const f = photo.files && photo.files[0];
-      photo.value = "";
-      if (!f) return;
-      const run = async () => {
-        const src = window.AUEditor && AUEditor.compressImage
-          ? await AUEditor.compressImage(f, { max: 480, quality: 0.84 })
-          : await new Promise((res) => {
-              const r = new FileReader();
-              r.onload = () => res(r.result);
-              r.readAsDataURL(f);
-            });
-        await persistProfile({ ...profile, avatar: src });
-      };
-      run();
-    });
-  }
-}
-
-function initAdmin() {
-  if (!$("articleForm")) return;
-  initComposer();
-  initCatAdmin();
-  paintProfile();
-  paintCategoriesUI();
-  // Članek mora imeti vsaj eno kategorijo — če uporabnik odkljuka vse, se prva vrne.
-  const catBox = $("fCats");
-  if (catBox && !catBox.dataset.bound) {
-    catBox.dataset.bound = "1";
-    catBox.addEventListener("change", () => {
-      const boxes = [...catBox.querySelectorAll("input[name='fCat']")];
-      if (!boxes.some((b) => b.checked) && boxes[0]) boxes[0].checked = true;
-    });
-  }
-  if ($("newArticle")) $("newArticle").addEventListener("click", resetForm);
-  if ($("resetForm")) $("resetForm").addEventListener("click", resetForm);
-  if ($("adminClose")) {
-    $("adminClose").addEventListener("click", (e) => {
-      e.preventDefault();
-      navigate("index.html");
-    });
-  }
-  if ($("adminLogout")) {
-    $("adminLogout").addEventListener("click", async () => {
-      sessionStorage.removeItem(SESSION_KEY);
-      try { if (window.AUAuth) AUAuth.logout(); } catch (e) { /* ignore */ }
-      editingId = null;
-      hideModal("adminPanel");
-      document.body.classList.remove("portal-open");
-      showModal("loginModal");
-    });
-  }
-
-  $("articleForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (window.__rich) {
-      const html = window.__rich.get();
-      const tmp = document.createElement("div");
-      tmp.innerHTML = html;
-      if ((tmp.textContent || "").trim()) $("fContent").value = html;
-    }
-    const title = $("fTitle").value.trim();
-    const summary = $("fSummary").value.trim();
-    const content = $("fContent").value.trim();
-    if (!title || !summary || !content) return;
-
-    const existing = editingId ? ownArticles.find((x) => x.id === editingId) : null;
-
-    // Več kategorij: prva obkljukana je glavna (`category`), vse so v `categories`.
-    const cats = formCategories();
-
-    const data = {
-      title,
-      summary,
-      content,
-      image: $("fImage").value.trim() || "",
-      imageX: Number(($("fImageX") && $("fImageX").value) || 50),
-      imageY: Number(($("fImageY") && $("fImageY").value) || 50),
-      imageZ: Number(($("fImageZ") && $("fImageZ").value) || 1),
-      category: cats[0],
-      categories: cats,
-      own: true,
-      author: profile.name,
-      authorImage: profile.avatar,
-      // Shranjevanje vedno objavi — brez osnutkov in načrtovanja.
-      status: "published",
-      publishAt: (existing && existing.publishAt) || ""
-    };
-    if (existing) {
-      // Popravek objavljene novice: datum objave in komentarji (isti ID) ostanejo nespremenjeni.
-      data.editedAt = new Date().toISOString();
-    } else {
-      // Nova novica: shrani in objavi takoj z današnjim datumom.
-      data.date = new Date().toISOString().slice(0, 10);
-    }
-
-    let article;
-    if (existing) {
-      const idx = ownArticles.findIndex((x) => x.id === editingId);
-      if (idx !== -1) {
-        ownArticles[idx] = { ...ownArticles[idx], ...data };
-        article = ownArticles[idx];
-      }
-    } else {
-      article = { id: makeId(), ...data };
-      ownArticles.unshift(article);
-    }
-    saveArticles();
-    resetForm();
-    renderAdminList();
-    renderFeed();
-    if (article) await saveToCloud(article);
-  });
-
-  // Izbriši članek (gumb v seznamu admin panela)
-  document.addEventListener("click", async (e) => {
-    const btn = e.target.closest("[data-delete]");
-    if (!btn) return;
-    const id = btn.dataset.delete;
-    if (!confirm("Ali res želite izbrisati ta članek?")) return;
-    ownArticles = ownArticles.filter((x) => x.id !== id);
-    saveArticles();
-    if (editingId === id) resetForm();
-    else renderAdminList();
-    renderFeed();
-    await deleteFromCloud(id);
-    await deleteCommentsOfArticle(id);
-  });
-}
 
 /* ---------- Filtri in iskanje ---------- */
 function initFilters() {
   if (!$("chips") || !$("searchInput")) return;
-  paintChips();
   try {
-    const q = new URLSearchParams(window.location.search).get("q");
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("q");
     if (q) {
       $("searchInput").value = q;
       searchTerm = q.trim().toLowerCase();
     }
+    const k = params.get("k");
+    if (k && categories.includes(k)) currentFilter = k;
   } catch (e) { /* ignore */ }
+  paintChips();
+  const moreBtn = $("feedMoreBtn");
+  if (moreBtn) moreBtn.addEventListener("click", () => {
+    feedLimit += FEED_PAGE;
+    renderFeed();
+  });
   $("chips").addEventListener("click", (e) => {
     const chip = e.target.closest(".chip");
     if (!chip) return;
     currentFilter = chip.dataset.filter;
-    document.querySelectorAll(".chip").forEach((c) =>
-      c.classList.toggle("is-active", c === chip)
-    );
+    feedLimit = FEED_PAGE;
+    document.querySelectorAll("#chips .chip").forEach((c) => {
+      c.classList.toggle("is-active", c === chip);
+      if (c === chip) c.setAttribute("aria-current", "true");
+      else c.removeAttribute("aria-current");
+    });
     renderFeed();
+    // Rubrika, izbrana v glavi ali meniju, pokaže rezultate, če so izven pogleda.
+    const target = $("feedSection") || $("feed");
+    const r = target && target.getBoundingClientRect();
+    if (r && (r.top > window.innerHeight * 0.6 || r.bottom < 0) && target.scrollIntoView) {
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      requestAnimationFrame(() => target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }));
+    }
   });
 
   let debounce;
@@ -1589,6 +1142,7 @@ function initFilters() {
     clearTimeout(debounce);
     debounce = setTimeout(() => {
       searchTerm = e.target.value.trim().toLowerCase();
+      feedLimit = FEED_PAGE;
       renderFeed();
     }, 180);
   });
@@ -1642,29 +1196,14 @@ function canModerateComments() {
   const r = getRoleForUser(u.id);
   return r.role === "moderator" || r.role === "admin";
 }
+/* Kdo sme v uredništvo: lastnik (uredniški e-naslov) ali admin, prijavljen z Googlom.
+   Google je pogoj, ker pravila baze admina prepoznajo po Firebase Auth uid (roles/{uid}). */
 function canEditArticles() {
   if (isOwner()) return true;
   const u = currentUser();
-  if (!u) return false;
+  if (!u || u.provider !== "google") return false;
   return getRoleForUser(u.id).role === "admin";
 }
-function setUserRole(userId, role, bannedUntil) {
-  const cur = getRoleForUser(userId);
-  roles[userId] = {
-    ...cur,
-    role: role || cur.role || "user",
-    bannedUntil: bannedUntil === undefined ? cur.bannedUntil : bannedUntil
-  };
-  saveLocalRoles();
-  saveRoleToCloud(userId, roles[userId]);
-  renderUsersList();
-  if (currentArticleId) {
-    const list = loadLocalComments(currentArticleId);
-    renderCommentList(list);
-  }
-  paintCommentsGate();
-}
-
 /* ---------- Komentarji ---------- */
 const COMMENTS_KEY = "astronomski-utrinek-comments-v1";
 let currentArticleId = null;
@@ -1696,9 +1235,11 @@ function renderCommentList(list) {
   const box = $("commentList");
   if (!box) return;
   if (!list.length) {
-    box.innerHTML = "<p class=\"comment-empty\">Še ni komentarjev. Bodi prvi.</p>";
+    box.innerHTML = "<p class=\"comment-empty\">Še ni komentarjev. Začni pogovor.</p>";
+    paintCommentsTitle(0);
     return;
   }
+  paintCommentsTitle(list.length);
   const byParent = {};
   list.forEach((c) => {
     (byParent[c.parentId || ""] = byParent[c.parentId || ""] || []).push(c);
@@ -1711,6 +1252,17 @@ function renderCommentList(list) {
   list.forEach((c) => attachCommentEvents(c));
 }
 
+/* Naslov z ednino, dvojino in množino: 1 komentar, 2 komentarja, 3 komentarji, 5 komentarjev */
+function commentsLabel(n) {
+  const m = n % 100;
+  const word = m === 1 ? "komentar" : m === 2 ? "komentarja" : (m === 3 || m === 4) ? "komentarji" : "komentarjev";
+  return n + " " + word;
+}
+function paintCommentsTitle(n) {
+  const h = $("commentsTitle");
+  if (h) h.textContent = n ? commentsLabel(n) : "Komentarji";
+}
+
 function commentHtml(c) {
   const u = currentUser();
   const role = getRoleForUser(c.userId || "").role;
@@ -1719,19 +1271,20 @@ function commentHtml(c) {
     ? `<span class="role-badge role-admin">Admin</span>`
     : role === "moderator"
       ? `<span class="role-badge role-moderator">Moderator</span>` : "";
-  const bannedBadge = banned ? `<span class="role-badge role-banned">⛔ Banan</span>` : "";
-  const edited = c.editedAt ? `<span class="comment-edited">(urejeno)</span>` : "";
+  const bannedBadge = banned ? `<span class="role-badge role-banned">Začasno blokiran</span>` : "";
+  const edited = c.editedAt ? `<span class="comment-edited">urejeno</span>` : "";
+  const iso = String(c.date || "");
   const canReply = !!u && !currentUserBanned();
   const canEdit = canEditComment(c);
   const canDel = canDeleteComment(c);
   const actions =
     `<div class="comment-actions">` +
-    (canReply ? `<button class="comment-btn" data-reply="${escapeHtml(c.id)}">↩ Odgovori</button>` : "") +
-    (canEdit ? `<button class="comment-btn" data-edit="${escapeHtml(c.id)}">✎ Uredi</button>` : "") +
-    (canDel ? `<button class="comment-btn comment-delete" data-delete="${escapeHtml(c.id)}" title="Izbriši komentar" aria-label="Izbriši komentar">${ico("trash")}</button>` : "") +
+    (canReply ? `<button type="button" class="comment-btn" data-reply="${escapeHtml(c.id)}">Odgovori</button>` : "") +
+    (canEdit ? `<button type="button" class="comment-btn" data-edit="${escapeHtml(c.id)}">Uredi</button>` : "") +
+    (canDel ? `<button type="button" class="comment-btn comment-delete" data-delete="${escapeHtml(c.id)}">Izbriši</button>` : "") +
     `</div>`;
   const officialBadge = c.official
-    ? `<span class="badge-official">${ICO("star")}${escapeHtml(c.role || "Uredništvo")}</span>` : "";
+    ? `<span class="badge-official">${escapeHtml(c.role || "Uredništvo")}</span>` : "";
   const img = c.image
     ? `<img src="${escapeHtml(c.image)}" alt="Priloga h komentarju" loading="lazy" onerror="this.remove()" />` : "";
   const link = c.link
@@ -1739,11 +1292,11 @@ function commentHtml(c) {
   const media = img || link ? `<div class="comment-media">${img}${link}</div>` : "";
   return `
     <article class="comment ${c.parentId ? "is-reply" : ""} ${c.official ? "is-official" : ""}" data-cid="${escapeHtml(c.id)}">
-      <img src="${escapeHtml(c.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'">
+      <img src="${escapeHtml(c.avatar || "assets/brand/favicon-96.png")}" alt="" onerror="this.src='assets/brand/favicon-96.png'">
       <div class="comment-body">
         <div class="comment-head">
           <strong>${escapeHtml(c.name || "Anonimnež")}</strong>${officialBadge}${roleBadge}${bannedBadge}
-          <time>${escapeHtml(formatDate((c.date || "").slice(0, 10)))}</time> ${edited}
+          <time datetime="${escapeHtml(iso)}">${escapeHtml(formatDate(iso.slice(0, 10)))}</time>${edited}
         </div>
         <p class="comment-text" id="ctext-${escapeHtml(c.id)}">${escapeHtml(c.text)}</p>
         ${media}
@@ -1753,19 +1306,41 @@ function commentHtml(c) {
     </article>`;
 }
 
+/* Zapis komentarja v oblak. Če ga baza zavrne (potekla prijava, blokada),
+   se lokalna sprememba razveljavi in bralec izve, kaj se je zgodilo. */
+function commentNotice(msg) {
+  const el = $("commentStatus");
+  if (!el) return;
+  el.textContent = msg || "";
+  el.classList.toggle("hidden", !msg);
+}
+async function cloudComment(action, onFail) {
+  if (!fbReady()) return true;
+  try { await action(); commentNotice(""); return true; }
+  catch (e) {
+    if (onFail) onFail();
+    commentNotice("Sprememba ni bila shranjena. Prijavi se znova in poskusi še enkrat.");
+    return false;
+  }
+}
+
 function attachCommentEvents(c) {
   const root = document.querySelector(`.comment[data-cid="${c.id}"]`);
   if (!root) return;
   const del = root.querySelector(`[data-delete="${c.id}"]`);
   if (del) del.addEventListener("click", async () => {
     if (!confirm("Ali res želite izbrisati ta komentar?")) return;
-    const list = loadLocalComments(currentArticleId).filter((x) => x.id !== c.id);
-    saveLocalComments(currentArticleId, list);
+    const articleId = currentArticleId;
+    const prev = loadLocalComments(articleId);
+    const list = prev.filter((x) => x.id !== c.id);
+    saveLocalComments(articleId, list);
     renderCommentList(list);
-    if (fbReady() && FB.deleteComment) {
-      try { await FB.deleteComment(currentArticleId, c.id); } catch (e) { /* ignore */ }
+    if (FB.deleteComment) {
+      await cloudComment(() => FB.deleteComment(articleId, c.id), () => {
+        saveLocalComments(articleId, prev);
+        renderCommentList(prev);
+      });
     }
-    if ($("usersList")) renderUsersList();
   });
   const edit = root.querySelector(`[data-edit="${c.id}"]`);
   if (edit) edit.addEventListener("click", () => startEditComment(c));
@@ -1792,12 +1367,18 @@ function startEditComment(c) {
   $("editSave-" + c.id).addEventListener("click", async () => {
     const t = area.value.trim();
     if (!t) return;
-    c.text = t;
-    c.editedAt = new Date().toISOString();
-    const list = loadLocalComments(currentArticleId).map((x) => (x.id === c.id ? c : x));
-    saveLocalComments(currentArticleId, list);
+    const articleId = currentArticleId;
+    const prev = loadLocalComments(articleId);
+    const next = { ...c, text: t, editedAt: new Date().toISOString() };
+    const list = prev.map((x) => (x.id === c.id ? next : x));
+    saveLocalComments(articleId, list);
     renderCommentList(list);
-    if (fbReady() && FB.saveComment) { try { await FB.saveComment(currentArticleId, c); } catch (e) { /* ignore */ } }
+    if (FB.saveComment) {
+      await cloudComment(() => FB.saveComment(articleId, next), () => {
+        saveLocalComments(articleId, prev);
+        renderCommentList(prev);
+      });
+    }
   });
   $("editCancel-" + c.id).addEventListener("click", () => renderCommentList(loadLocalComments(currentArticleId)));
 }
@@ -1809,14 +1390,14 @@ function toggleReplyForm(c) {
   const officialOpt = canPostOfficial()
     ? `<label class="official-toggle">
          <input type="checkbox" id="replyOfficial-${c.id}" ${currentUser() ? "" : "checked"} />
-         <span>Odgovori kot <strong>${escapeHtml(profile.name)}</strong> · ${escapeHtml(profile.role || "Urednik")}</span>
+         <span>Kot <strong>${escapeHtml(profile.name)}</strong></span>
        </label>` : "";
   wrap.innerHTML = `
     <form class="comment-reply-form" id="replyForm-${c.id}">
-      <textarea class="text-input" id="replyArea-${c.id}" rows="2" placeholder="Odgovori na komentar…"></textarea>
+      <textarea class="text-input" id="replyArea-${c.id}" rows="2" placeholder="Odgovor za ${escapeHtml(c.name || "bralca")}"></textarea>
       <div class="comment-form-actions">
         ${officialOpt}
-        <button class="btn btn-primary btn-small" type="submit">↩ Objavi odgovor</button>
+        <button class="btn btn-primary btn-small" type="submit">Objavi odgovor</button>
         <button class="btn btn-ghost btn-small" type="button" id="replyCancel-${c.id}">Prekliči</button>
       </div>
     </form>`;
@@ -1839,11 +1420,17 @@ function toggleReplyForm(c) {
       text: t,
       date: new Date().toISOString()
     };
-    const list = loadLocalComments(currentArticleId).concat(reply);
-    saveLocalComments(currentArticleId, list);
+    const articleId = currentArticleId;
+    const list = loadLocalComments(articleId).concat(reply);
+    saveLocalComments(articleId, list);
     renderCommentList(list);
-    if (fbReady() && FB.saveComment) { try { await FB.saveComment(currentArticleId, reply); } catch (e) { /* ignore */ } }
-    if ($("usersList")) renderUsersList();
+    if (FB.saveComment) {
+      await cloudComment(() => FB.saveComment(articleId, reply), () => {
+        const back = loadLocalComments(articleId).filter((x) => x.id !== reply.id);
+        saveLocalComments(articleId, back);
+        renderCommentList(back);
+      });
+    }
   });
   $("replyCancel-" + c.id).addEventListener("click", () => { wrap.innerHTML = ""; });
 }
@@ -1855,6 +1442,20 @@ function paintOfficialToggle() {
   wrap.classList.toggle("hidden", !canPostOfficial());
   if ($("commentOfficial")) $("commentOfficial").checked = !currentUser();
   if ($("officialToggleName")) $("officialToggleName").textContent = profile.name;
+  paintComposerAvatar();
+}
+
+/* Slika ob polju za komentar: tisti, ki bo komentar objavil */
+function paintComposerAvatar() {
+  const img = $("composerAvatar");
+  if (!img) return;
+  const u = currentUser();
+  const asOfficial = canPostOfficial() && $("commentOfficial") && $("commentOfficial").checked;
+  const who = asOfficial ? officialAuthor() : u;
+  const fallback = "assets/brand/favicon-96.png";
+  img.onerror = () => { img.onerror = null; img.src = fallback; };
+  img.src = (who && who.avatar) || fallback;
+  img.classList.toggle("is-official", !!asOfficial);
 }
 
 function paintCommentsGate() {
@@ -1862,12 +1463,14 @@ function paintCommentsGate() {
   paintOfficialToggle();
   const u = currentUser();
   const banned = currentUserBanned();
+  // Prijavljen bralec: prijavno knjižnico naložimo vnaprej, da je objava takojšnja.
+  if (u && fbReady() && FB.ensureAuthSdk) FB.ensureAuthSdk();
   if ($("commentForm")) {
     $("commentForm").classList.toggle("hidden", !u || banned);
   }
   if ($("commentGate")) {
     if (!u) $("commentGate").innerHTML = 'Za komentar se <a href="prijava.html">prijavi ali ustvari profil</a>.';
-    else if (banned) $("commentGate").innerHTML = "⛔ Trenutno ste začasno banani in ne morete komentirati.";
+    else if (banned) $("commentGate").innerHTML = "Komentiranje imaš začasno onemogočeno, ker so te uredniki banali.";
     else $("commentGate").classList.add("hidden");
     $("commentGate").classList.toggle("hidden", !!u && !banned);
   }
@@ -1913,18 +1516,23 @@ async function initComments(articleId) {
         link: safeUrl($("commentLink") ? $("commentLink").value : ""),
         date: new Date().toISOString()
       };
-      const next = loadLocalComments(currentArticleId).concat(comment);
-      saveLocalComments(currentArticleId, next);
+      const articleId = currentArticleId;
+      const next = loadLocalComments(articleId).concat(comment);
+      saveLocalComments(articleId, next);
       renderCommentList(next);
       $("commentText").value = "";
       if ($("commentImage")) $("commentImage").value = "";
       if ($("commentLink")) $("commentLink").value = "";
       if ($("commentExtras")) $("commentExtras").classList.add("hidden");
       if ($("toggleExtras")) $("toggleExtras").classList.remove("is-on");
-      if (fbReady() && FB.saveComment) {
-        try { await FB.saveComment(currentArticleId, comment); } catch (err) { /* ignore */ }
+      if (FB.saveComment) {
+        await cloudComment(() => FB.saveComment(articleId, comment), () => {
+          const back = loadLocalComments(articleId).filter((x) => x.id !== comment.id);
+          saveLocalComments(articleId, back);
+          renderCommentList(back);
+          if (!$("commentText").value) $("commentText").value = comment.text;
+        });
       }
-      if ($("usersList")) renderUsersList();
     });
   }
   initCommentExtras();
@@ -1940,8 +1548,13 @@ function initCommentExtras() {
       const box = $("commentExtras");
       if (!box) return;
       box.classList.toggle("hidden");
-      toggle.classList.toggle("is-on", !box.classList.contains("hidden"));
+      const on = !box.classList.contains("hidden");
+      toggle.classList.toggle("is-on", on);
+      toggle.setAttribute("aria-expanded", on ? "true" : "false");
+      if (on) { const f = $("commentImage"); if (f) f.focus(); }
     });
+    const slot = toggle.querySelector("[data-ico]");
+    if (slot && !slot.innerHTML) slot.innerHTML = ico(slot.dataset.ico);
   }
   const file = $("commentImageFile");
   if (file && !file.dataset.bound) {
@@ -1958,6 +1571,11 @@ function initCommentExtras() {
     });
   }
   paintOfficialToggle();
+  const off = $("commentOfficial");
+  if (off && !off.dataset.bound) {
+    off.dataset.bound = "1";
+    off.addEventListener("change", paintComposerAvatar);
+  }
   // Lastnik brez uporabniškega računa lahko vseeno odgovarja s službenim profilom
   const gate = $("commentGate");
   if (gate && $("commentForm") && canPostOfficial() && !currentUser()) {
@@ -1966,62 +1584,152 @@ function initCommentExtras() {
   }
 }
 
-/* ---------- Čiščenje komentarjev izbrisanih člankov ---------- */
-/* Ko članek izgine, ne pustimo njegovih komentarjev v oblaku. */
-async function deleteCommentsOfArticle(articleId) {
-  if (!articleId) return 0;
-  const local = loadLocalComments(articleId);
+/* ---------- Tvoji podatki: izvoz in izbris računa (GDPR čl. 15, 17, 20) ---------- */
+function localCommentsByUser(userId) {
   try {
     const all = JSON.parse(localStorage.getItem(COMMENTS_KEY) || "{}");
-    delete all[articleId];
+    const out = [];
+    Object.entries(all).forEach(([articleId, list]) => {
+      (Array.isArray(list) ? list : []).forEach((c) => {
+        if (c && c.userId === userId) out.push({ ...c, articleId });
+      });
+    });
+    return out;
+  } catch (e) { return []; }
+}
+
+/* Vsi komentarji uporabnika: iz oblaka (če je dosegljiv) in iz tega brskalnika.
+   strict: napaka pri branju iz oblaka se ne skrije (za izbris računa). */
+async function commentsByUser(userId, strict) {
+  const map = new Map();
+  if (fbReady() && FB.loadAllComments) {
+    try {
+      (await FB.loadAllComments()).forEach((c) => {
+        if (c.userId === userId) map.set(c.articleId + "/" + c.id, c);
+      });
+    } catch (e) {
+      if (strict) throw e; // brez povezave: pri izvozu samo lokalni
+    }
+  }
+  localCommentsByUser(userId).forEach((c) => {
+    const k = c.articleId + "/" + c.id;
+    if (!map.has(k)) map.set(k, c);
+  });
+  return [...map.values()];
+}
+
+async function exportMyData() {
+  const u = currentUser();
+  if (!u) throw new Error("Nisi prijavljen.");
+  const comments = await commentsByUser(u.id);
+  const data = {
+    stran: "Astronomski Utrinek (astronomskiutrinek.top)",
+    izvozeno: new Date().toISOString(),
+    profil: { id: u.id, ime: u.name || "", eposta: u.email || "", slika: u.avatar || "", prijava: u.provider || "local" },
+    komentarji: comments.map((c) => ({
+      clanek: c.articleId, id: c.id, besedilo: c.text || "", slika: c.image || "",
+      povezava: c.link || "", odgovorNa: c.parentId || "", objavljeno: c.date || "", urejeno: c.editedAt || ""
+    }))
+  };
+  const json = JSON.stringify(data, null, 2);
+  if (typeof Blob !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL) {
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "astronomski-utrinek-moji-podatki.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return data;
+}
+
+async function deleteMyAccount() {
+  const u = currentUser();
+  if (!u) throw new Error("Nisi prijavljen.");
+  const offline = () => new Error("Povezava z bazo ni uspela, zato račun ni izbrisan. Preveri povezavo in poskusi znova.");
+
+  let mine;
+  try { mine = await commentsByUser(u.id, true); } catch (e) { throw offline(); }
+  const mineIds = new Set(mine.map((c) => c.id));
+
+  // Najprej oblak: če ne uspe, račun ostane in izbris lahko ponoviš.
+  if (fbReady()) {
+    // Odgovori drugih bralcev so njihovi podatki: ostanejo v bazi, a se brez
+    // izvirnega komentarja ne prikažejo več.
+    try {
+      for (const c of mine) if (FB.deleteComment) await FB.deleteComment(c.articleId, c.id);
+    } catch (e) { throw offline(); }
+    try {
+      if (FB.deleteUser) await FB.deleteUser(u.id);
+    } catch (e) {
+      // Lasten profil nima prijave v Firebase: zapis prepišemo, da ne ostanejo e-pošta in slika.
+      try { if (FB.saveUser) await FB.saveUser({ id: u.id, name: "Izbrisan račun", deleted: true, deletedAt: Date.now() }); }
+      catch (err) { throw offline(); }
+    }
+  }
+
+  // Nato ta brskalnik: tvoji komentarji in odgovori nanje.
+  try {
+    const all = JSON.parse(localStorage.getItem(COMMENTS_KEY) || "{}");
+    Object.keys(all).forEach((articleId) => {
+      if (!Array.isArray(all[articleId])) return;
+      all[articleId] = all[articleId].filter((c) => c && c.userId !== u.id && !mineIds.has(c.parentId));
+    });
     localStorage.setItem(COMMENTS_KEY, JSON.stringify(all));
   } catch (e) { /* ignore */ }
 
-  let removed = local.length;
-  if (typeof portalComments !== "undefined") {
-    removed = Math.max(removed, portalComments.filter((c) => c.articleId === articleId).length);
-    portalComments = portalComments.filter((c) => c.articleId !== articleId);
-  }
-
-  if (fbReady()) {
-    try {
-      if (FB.deleteArticleComments) await FB.deleteArticleComments(articleId);
-      else if (FB.deleteComment) {
-        for (const c of local) await FB.deleteComment(articleId, c.id);
-      }
-      setCloudStatus("online");
-    } catch (e) { setCloudStatus("offline"); }
-  }
-  if (typeof renderPortal === "function") renderPortal();
-  return removed;
+  const res = await AUAuth.deleteSelf();
+  return { comments: mine.length, authDeleted: res.authDeleted };
 }
 
-/* Komentarji, ki visijo pri člankih, ki jih ni več (stara "smet" v oblaku) */
-function orphanArticleIds() {
-  const known = new Set(ownArticles.map((a) => a.id));
-  const ids = new Set();
-  (typeof portalComments !== "undefined" ? portalComments : []).forEach((c) => {
-    if (c.articleId && !known.has(c.articleId)) ids.add(c.articleId);
-  });
-  return [...ids];
-}
-
-async function purgeOrphanComments() {
-  const ids = orphanArticleIds();
-  if (!ids.length) return 0;
-  const count = portalComments.filter((c) => ids.includes(c.articleId)).length;
-  if (!confirm(`Najdenih ${count} komentarjev pri člankih, ki jih ni več. Jih izbrišem tudi iz oblaka?`)) return 0;
-  for (const id of ids) await deleteCommentsOfArticle(id);
-  await refreshPortal();
-  return count;
-}
-
-/* ---------- Uporabniki: glej razdelek "Skrbniški portal" spodaj ---------- */
-function initUsersAdmin() {
-  if (!$("usersList")) return;
-  renderUsersList();
-  window.addEventListener("au-auth", renderUsersList);
-  document.addEventListener("au-comments-change", renderUsersList);
+/* Prvič prijavljen z Googlom: čez celo stran zahteva soglasje s pogoji uporabe.
+   Brez soglasja se račun samodejno izbriše. */
+function initTermsGate() {
+  if (PAGE === "terms") return; // stran s pogoji mora ostati berljiva
+  const paint = () => {
+    const u = AUAuth.current();
+    const open = !!(u && u.termsPending);
+    let el = $("termsGate");
+    if (!open) { if (el) el.remove(); document.documentElement.classList.remove("terms-gate-open"); return; }
+    if (el) return;
+    el = document.createElement("div");
+    el.id = "termsGate";
+    el.className = "terms-gate";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-labelledby", "termsGateTitle");
+    el.innerHTML = `
+      <div class="terms-gate-card">
+        <p class="section-kicker">Še en korak</p>
+        <h2 id="termsGateTitle">Strinjati se moraš s pogoji uporabe</h2>
+        <p>Ustvaril si račun z Googlom. Za nadaljevanje potrdi, da si prebral <a href="pogoji.html" target="_blank" rel="noopener">pogoje uporabe</a> in <a href="zasebnost.html" target="_blank" rel="noopener">politiko zasebnosti</a> ter da se z njimi strinjaš.</p>
+        <p class="terms-gate-warn">Če se ne strinjaš, bomo tvoj račun samodejno izbrisali.</p>
+        <p class="error hidden" id="termsGateError" role="alert"></p>
+        <div class="terms-gate-actions">
+          <button type="button" class="btn btn-primary" id="termsGateAccept">Strinjam se</button>
+          <button type="button" class="btn btn-ghost btn-danger-ghost" id="termsGateDecline">Ne strinjam se, izbriši račun</button>
+        </div>
+      </div>`;
+    document.body.appendChild(el);
+    document.documentElement.classList.add("terms-gate-open");
+    const err = (m) => { const e = $("termsGateError"); if (e) { e.textContent = m || ""; e.classList.toggle("hidden", !m); } };
+    const busy = (on) => { ["termsGateAccept", "termsGateDecline"].forEach((id) => { if ($(id)) $(id).disabled = on; }); };
+    $("termsGateAccept").addEventListener("click", async () => {
+      busy(true); err("");
+      try { await AUAuth.acceptTerms(); paint(); }
+      catch (e) { err("Soglasja ni bilo mogoče shraniti. Preveri povezavo in poskusi znova."); busy(false); }
+    });
+    $("termsGateDecline").addEventListener("click", async () => {
+      busy(true); err("");
+      try { await deleteMyAccount(); paint(); }
+      catch (e) { err(e && e.message ? e.message : "Računa ni bilo mogoče izbrisati. Poskusi znova."); busy(false); }
+    });
+    $("termsGateAccept").focus();
+  };
+  window.addEventListener("au-auth", paint);
+  paint();
 }
 
 function initAuthPage() {
@@ -2065,6 +1773,18 @@ function initAuthPage() {
       } catch (err) { showErr(err.message); }
     });
   }
+  if ($("forgotBtn")) {
+    $("forgotBtn").addEventListener("click", async () => {
+      try {
+        await AUAuth.resetPassword($("loginEmail") ? $("loginEmail").value : "");
+        showErr("");
+        if ($("authNotice")) {
+          $("authNotice").textContent = "Če račun s tem e-naslovom obstaja, smo ti poslali povezavo za novo geslo.";
+          $("authNotice").classList.remove("hidden");
+        }
+      } catch (err) { showErr(err.message); }
+    });
+  }
   let avatar = "";
   if ($("regPhoto")) {
     $("regPhoto").addEventListener("change", () => {
@@ -2105,9 +1825,16 @@ function initAuthPage() {
       } catch (err) { showErr(err.message); }
     });
   }
+  // Soglasje s pogoji uporabe: zapomnimo si ga v tem brskalniku, v profil pa ga zapiše auth.js.
+  const TERMS_KEY = "au-terms-accepted";
+  const termsAccepted = () => { try { return !!localStorage.getItem(TERMS_KEY); } catch (e) { return false; } };
+  const rememberTerms = () => { try { if (!localStorage.getItem(TERMS_KEY)) localStorage.setItem(TERMS_KEY, new Date().toISOString()); } catch (e) { /* ignore */ } };
+  if ($("regTerms") && termsAccepted()) $("regTerms").checked = true;
   if ($("registerForm")) {
     $("registerForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if ($("regTerms") && !$("regTerms").checked) { showErr("Za ustvarjanje profila se moraš strinjati s pogoji uporabe."); return; }
+      rememberTerms();
       try {
         await AUAuth.register({
           name: $("regName").value,
@@ -2142,51 +1869,69 @@ function initAuthPage() {
     });
   }
   if ($("logoutBtn")) $("logoutBtn").addEventListener("click", () => { AUAuth.logout(); paint(); });
+
+  const dataStatus = (msg, isErr) => {
+    if (!$("dataStatus")) return;
+    $("dataStatus").textContent = msg || "";
+    $("dataStatus").classList.toggle("is-error", !!isErr);
+  };
+  const showConfirm = (on) => {
+    if ($("deleteConfirm")) $("deleteConfirm").classList.toggle("hidden", !on);
+    if ($("deleteAccountBtn")) $("deleteAccountBtn").setAttribute("aria-expanded", on ? "true" : "false");
+  };
+  if ($("exportDataBtn")) {
+    $("exportDataBtn").addEventListener("click", async () => {
+      $("exportDataBtn").disabled = true;
+      dataStatus("Pripravljam kopijo …");
+      try {
+        const d = await exportMyData();
+        dataStatus("Prenos je pripravljen: profil in " + commentsLabel(d.komentarji.length) + ".");
+      } catch (err) { dataStatus(err.message, true); }
+      $("exportDataBtn").disabled = false;
+    });
+  }
+  if ($("deleteAccountBtn")) {
+    $("deleteAccountBtn").addEventListener("click", () => {
+      const open = $("deleteConfirm") && $("deleteConfirm").classList.contains("hidden");
+      showConfirm(open);
+      if (open && $("deleteAccountCancel")) $("deleteAccountCancel").focus();
+    });
+  }
+  if ($("deleteAccountCancel")) {
+    $("deleteAccountCancel").addEventListener("click", () => {
+      showConfirm(false);
+      if ($("deleteAccountBtn")) $("deleteAccountBtn").focus();
+    });
+  }
+  if ($("deleteAccountConfirm")) {
+    $("deleteAccountConfirm").addEventListener("click", async () => {
+      const btn = $("deleteAccountConfirm");
+      btn.disabled = true;
+      dataStatus("Brišem račun …");
+      try {
+        const r = await deleteMyAccount();
+        showConfirm(false);
+        dataStatus("");
+        const parts = [r.comments ? "Račun je izbrisan, prav tako vsi tvoji komentarji (" + r.comments + ")." : "Račun je izbrisan."];
+        if (!r.authDeleted) parts.push("Zapis o prijavi izbrišemo na tvojo zahtevo: piši uredništvu (naslov je v nogi strani).");
+        if ($("authNotice")) {
+          $("authNotice").textContent = parts.join(" ");
+          $("authNotice").classList.remove("hidden");
+        }
+        paint();
+      } catch (err) { dataStatus(err.message, true); }
+      btn.disabled = false;
+    });
+  }
   paint();
 }
 
-/* ===================================================================
-   Skrbniški portal — pregled, komentarji, uporabniki, profil
-   =================================================================== */
-
+/* ---------- Uradni odgovori uredništva (skupno javni strani in uredništvu) ---------- */
 const OFFICIAL_ID = "official-utrednistvo";
 
-let portalTab = "dashboard";
-let portalComments = [];
-let portalUsers = [];
-let portalFilter = "all";
-let portalQuery = "";
-let portalUserQuery = "";
-let portalUserSort = "recent";
-let portalLoaded = false;
-
-/* ---------- Ikone ---------- */
 function ICO(name, extra) {
   return window.AUIcons && AUIcons.svg ? AUIcons.svg(name, extra) : "";
 }
-function paintIcos(root) {
-  (root || document).querySelectorAll("[data-ico]").forEach((el) => {
-    if (el.dataset.icoDone) return;
-    el.innerHTML = ICO(el.dataset.ico);
-    el.dataset.icoDone = "1";
-  });
-}
-
-/* ---------- Pripomočki ---------- */
-function relTime(iso) {
-  const t = new Date(iso).getTime();
-  if (isNaN(t)) return "";
-  const min = Math.floor(Math.max(0, Date.now() - t) / 60000);
-  if (min < 1) return "pravkar";
-  if (min < 60) return `pred ${min} min`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `pred ${h} h`;
-  const d = Math.floor(h / 24);
-  if (d === 1) return "včeraj";
-  if (d < 30) return `pred ${d} dnevi`;
-  return formatDate(new Date(t).toISOString().slice(0, 10));
-}
-
 function safeUrl(u) {
   const s = String(u || "").trim();
   if (/^data:image\//i.test(s)) return s;
@@ -2194,9 +1939,7 @@ function safeUrl(u) {
 }
 
 function canPostOfficial() {
-  if (isOwner()) return true;
-  const u = currentUser();
-  return !!u && getRoleForUser(u.id).role === "admin";
+  return canEditArticles();
 }
 
 function officialAuthor() {
@@ -2208,668 +1951,25 @@ function officialAuthor() {
   };
 }
 
-/* ---------- Zbiranje podatkov za portal ---------- */
-function localCommentsAll() {
-  const out = [];
-  try {
-    const all = JSON.parse(localStorage.getItem(COMMENTS_KEY) || "{}");
-    Object.entries(all).forEach(([articleId, list]) => {
-      (Array.isArray(list) ? list : []).forEach((c) => {
-        if (c && c.id) out.push({ ...c, articleId });
-      });
-    });
-  } catch (e) { /* ignore */ }
-  return out;
-}
-
-function articleTitleById(id) {
-  const a = ownArticles.find((x) => x.id === id);
-  return a ? a.title : "Novica";
-}
-
-async function loadPortalData() {
-  const map = new Map(localCommentsAll().map((c) => [c.id, c]));
-  if (fbReady() && FB.loadAllComments) {
-    try {
-      (await FB.loadAllComments()).forEach((c) => map.set(c.id, { ...map.get(c.id), ...c }));
-    } catch (e) { /* offline */ }
-  }
-  portalComments = [...map.values()].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-
-  const users = new Map();
-  const add = (u) => {
-    if (!u || !u.id) return;
-    users.set(u.id, { ...(users.get(u.id) || {}), ...u });
-  };
-  try {
-    const arr = JSON.parse(localStorage.getItem("astronomski-utrinek-users-v1") || "[]");
-    (Array.isArray(arr) ? arr : []).forEach((u) => add({ id: u.id, name: u.name, avatar: u.avatar, email: u.email }));
-  } catch (e) { /* ignore */ }
-  if (fbReady() && FB.loadUsers) {
-    try { (await FB.loadUsers()).forEach((u) => add({ id: u.id, name: u.name, avatar: u.avatar, email: u.email })); }
-    catch (e) { /* offline */ }
-  }
-  portalComments.forEach((c) => {
-    if (!c.userId || c.userId === OFFICIAL_ID) return;
-    const known = users.get(c.userId) || {};
-    add({
-      id: c.userId,
-      name: known.name || c.name || "Uporabnik",
-      avatar: known.avatar || c.avatar || "",
-      email: known.email || "",
-      lastSeen: !known.lastSeen || String(c.date) > String(known.lastSeen) ? c.date : known.lastSeen
-    });
-  });
-  portalUsers = [...users.values()];
-  portalLoaded = true;
-}
-
-function statsForUser(id) {
-  const mine = portalComments.filter((c) => c.userId === id);
-  return {
-    comments: mine.length,
-    images: mine.filter((c) => c.image).length,
-    links: mine.filter((c) => c.link).length,
-    last: mine.reduce((acc, c) => (String(c.date) > String(acc) ? c.date : acc), ""),
-    list: mine.sort((a, b) => String(b.date).localeCompare(String(a.date)))
-  };
-}
-
-/* ---------- Zagon portala ---------- */
-let portalBound = false;
-function initPortal() {
-  if (!$("adminPanel") || !$("portalTitle")) return;
-  paintIcos(document);
-  if (portalBound) return;
-  portalBound = true;
-
-  document.querySelectorAll(".portal-nav-btn").forEach((btn) => {
-    btn.addEventListener("click", () => switchPortalTab(btn.dataset.tab));
-  });
-  document.querySelectorAll("[data-goto]").forEach((btn) => {
-    btn.addEventListener("click", () => switchPortalTab(btn.dataset.goto));
-  });
-
-  if ($("commentSearch")) {
-    $("commentSearch").addEventListener("input", (e) => {
-      portalQuery = e.target.value.trim().toLowerCase();
-      renderPortalComments();
-    });
-  }
-  if ($("commentFilter")) {
-    $("commentFilter").addEventListener("click", (e) => {
-      const seg = e.target.closest(".seg");
-      if (!seg) return;
-      portalFilter = seg.dataset.cfilter;
-      $("commentFilter").querySelectorAll(".seg").forEach((s) => s.classList.toggle("is-active", s === seg));
-      renderPortalComments();
-    });
-  }
-  if ($("userSearch")) {
-    $("userSearch").addEventListener("input", (e) => {
-      portalUserQuery = e.target.value.trim().toLowerCase();
-      renderUsersList();
-    });
-  }
-  if ($("userSort")) {
-    $("userSort").addEventListener("click", (e) => {
-      const seg = e.target.closest(".seg");
-      if (!seg) return;
-      portalUserSort = seg.dataset.usort;
-      $("userSort").querySelectorAll(".seg").forEach((s) => s.classList.toggle("is-active", s === seg));
-      renderUsersList();
-    });
-  }
-  if ($("purgeOrphans")) {
-    $("purgeOrphans").addEventListener("click", () => { purgeOrphanComments(); });
-  }
-  if ($("editNameBtn")) {
-    $("editNameBtn").addEventListener("click", async () => {
-      const name = prompt("Ime, ki bo vidno ob uradnih odgovorih:", profile.name);
-      if (name && name.trim()) await persistProfile({ ...profile, name: name.trim() });
-      paintPortalIdentity();
-      renderPortalProfile();
-    });
-  }
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && $("userDrawer") && !$("userDrawer").classList.contains("hidden")) closeUserDrawer();
-  });
-}
-
-const PORTAL_TABS = {
-  dashboard: ["Pregled", "Skrbniški portal"],
-  articles: ["Novice", "Vsebina"],
-  comments: ["Komentarji", "Skupnost"],
-  users: ["Uporabniki", "Skupnost"],
-  profile: ["Moj profil", "Službeni račun"]
-};
-
-function switchPortalTab(tab) {
-  if (!PORTAL_TABS[tab]) tab = "dashboard";
-  portalTab = tab;
-  document.querySelectorAll(".portal-nav-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === tab));
-  document.querySelectorAll(".portal-panel").forEach((p) => p.classList.toggle("is-active", p.dataset.panel === tab));
-  if ($("portalTitle")) $("portalTitle").textContent = PORTAL_TABS[tab][0];
-  if ($("portalEyebrow")) $("portalEyebrow").textContent = PORTAL_TABS[tab][1];
-  closeUserDrawer();
-  const sc = document.querySelector(".portal-scroll");
-  if (sc) sc.scrollTop = 0;
-  renderPortal();
-}
-
-async function refreshPortal() {
-  await loadPortalData();
-  renderPortal();
-}
-
-function renderPortal() {
-  if (!$("portalTitle") || $("adminPanel").classList.contains("hidden")) return;
-  paintPortalIdentity();
-  if ($("navCountArticles")) $("navCountArticles").textContent = String(ownArticles.length);
-  if ($("navCountComments")) $("navCountComments").textContent = String(portalComments.length);
-  if ($("navCountUsers")) $("navCountUsers").textContent = String(portalUsers.length);
-  renderPortalDashboard();
-  renderPortalComments();
-  renderUsersList();
-  renderPortalProfile();
-  paintIcos(document);
-}
-
-function paintPortalIdentity() {
-  if ($("portalIdentityName")) $("portalIdentityName").textContent = profile.name;
-  if ($("portalIdentityAvatar")) $("portalIdentityAvatar").src = profile.avatar;
-  if ($("profileRoleOut")) $("profileRoleOut").textContent = `${profile.role || "Urednik"} · Astronomski Utrinek`;
-}
-
-/* ---------- Pregled ---------- */
-function statCardHtml(icon, value, label, extra) {
-  return `
-    <div class="stat-card">
-      <span class="stat-ic">${ICO(icon)}</span>
-      <b>${escapeHtml(String(value))}</b>
-      <span>${escapeHtml(label)}</span>
-      ${extra ? `<em>${escapeHtml(extra)}</em>` : ""}
-    </div>`;
-}
-
-function renderPortalDashboard() {
-  if (!$("statGrid")) return;
-  const dayAgo = Date.now() - 86400000;
-  const recent = portalComments.filter((c) => new Date(c.date).getTime() > dayAgo).length;
-  const answered = new Set(portalComments.filter((c) => c.official && c.parentId).map((c) => c.parentId));
-  const waiting = portalComments.filter((c) => !c.parentId && !c.official && !answered.has(c.id)).length;
-  const imgs = portalComments.filter((c) => c.image).length;
-  const links = portalComments.filter((c) => c.link).length;
-
-  $("statGrid").innerHTML =
-    statCardHtml("grid", portalUsers.length, "Uporabnikov", `${portalUsers.filter((u) => new Date(u.lastSeen || 0).getTime() > dayAgo).length} dejavnih danes`) +
-    statCardHtml("quote", portalComments.length, "Komentarjev", `${recent} v zadnjem dnevu`) +
-    statCardHtml("image", imgs + links, "Slik in povezav", `${imgs} slik · ${links} povezav`) +
-    statCardHtml("list", ownArticles.length, "Novic v arhivu", `${waiting} komentarjev čaka odgovor`);
-
-  $("dashComments").innerHTML = portalComments.length
-    ? portalComments.slice(0, 5).map((c) => `
-      <button class="mini-row" type="button" data-goto="comments">
-        <img class="mini-av" src="${escapeHtml(c.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'" />
-        <div class="mini-body">
-          <strong>${escapeHtml(c.name || "Uporabnik")}</strong>
-          <p>${escapeHtml(c.text || "")}</p>
-          <div class="meta">
-            <span class="meta-i">${ICO("orbit")}${escapeHtml(relTime(c.date))}</span>
-            <span class="meta-i">${ICO("list")}${escapeHtml(articleTitleById(c.articleId).slice(0, 38))}</span>
-          </div>
-        </div>
-      </button>`).join("")
-    : `<p class="admin-empty">Zaenkrat še ni komentarjev.</p>`;
-
-  const newest = [...portalUsers].sort((a, b) => String(b.lastSeen || "").localeCompare(String(a.lastSeen || ""))).slice(0, 5);
-  $("dashUsers").innerHTML = newest.length
-    ? newest.map((u) => {
-        const st = statsForUser(u.id);
-        return `
-        <button class="mini-row" type="button" data-open-user="${escapeHtml(u.id)}">
-          <img class="mini-av" src="${escapeHtml(u.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'" />
-          <div class="mini-body">
-            <strong>${escapeHtml(u.name || "Uporabnik")}</strong>
-            <div class="meta">
-              <span class="meta-i">${ICO("quote")}${st.comments} ${st.comments === 1 ? "komentar" : "komentarjev"}</span>
-              <span class="meta-i">${ICO("orbit")}${escapeHtml(relTime(st.last || u.lastSeen))}</span>
-            </div>
-          </div>
-        </button>`;
-      }).join("")
-    : `<p class="admin-empty">Še ni registriranih uporabnikov.</p>`;
-
-
-  document.querySelectorAll("[data-open-user]").forEach((el) => {
-    el.onclick = () => { switchPortalTab("users"); openUserDrawer(el.dataset.openUser); };
-  });
-  document.querySelectorAll(".mini-row[data-goto]").forEach((el) => {
-    el.onclick = () => switchPortalTab(el.dataset.goto);
-  });
-}
-
-/* ---------- Komentarji v portalu ---------- */
-function portalRoots() {
-  const answered = new Set(portalComments.filter((c) => c.official && c.parentId).map((c) => c.parentId));
-  let roots = portalComments.filter((c) => !c.parentId);
-  if (portalFilter === "unanswered") roots = roots.filter((c) => !c.official && !answered.has(c.id));
-  if (portalFilter === "media") roots = roots.filter((c) => c.image || c.link || portalComments.some((r) => r.parentId === c.id && (r.image || r.link)));
-  if (portalFilter === "official") roots = roots.filter((c) => c.official || portalComments.some((r) => r.parentId === c.id && r.official));
-  if (portalQuery) {
-    roots = roots.filter((c) => {
-      const kids = portalComments.filter((r) => r.parentId === c.id);
-      return [c.text, c.name, articleTitleById(c.articleId), ...kids.map((k) => `${k.text} ${k.name}`)]
-        .join(" ").toLowerCase().includes(portalQuery);
-    });
-  }
-  return roots;
-}
-
-function portalCommentRow(c) {
-  const img = c.image ? `<img src="${escapeHtml(c.image)}" alt="" loading="lazy" onerror="this.remove()" />` : "";
-  const link = c.link
-    ? `<a class="c-link" href="${escapeHtml(c.link)}" target="_blank" rel="noopener nofollow">${ICO("link")}${escapeHtml(c.link.replace(/^https?:\/\//, "").slice(0, 42))}</a>` : "";
-  const badge = c.official ? `<span class="badge-official">${ICO("star")}${escapeHtml(c.role || "Uredništvo")}</span>` : "";
-  const name = c.official
-    ? escapeHtml(c.name || "Uredništvo")
-    : `<button class="link-btn" type="button" data-open-user="${escapeHtml(c.userId || "")}">${escapeHtml(c.name || "Uporabnik")}</button>`;
-  return `
-    <div class="c-row ${c.official ? "is-official" : ""}">
-      <img class="c-av" src="${escapeHtml(c.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'" />
-      <div class="c-body">
-        <div class="c-name">${name}${badge}</div>
-        <div class="c-meta">
-          <span class="meta-i">${ICO("orbit")}${escapeHtml(relTime(c.date))}</span>
-        </div>
-        <div class="c-text">${escapeHtml(c.text || "")}</div>
-        ${img || link ? `<div class="c-media">${img}${link}</div>` : ""}
-      </div>
-      <div class="c-actions">
-        <button class="mini-icon-btn danger" type="button" data-pdelete="${escapeHtml(c.id)}" data-particle="${escapeHtml(c.articleId || "")}" title="Izbriši komentar">${ICO("trash")}</button>
-      </div>
-    </div>`;
-}
-
-function paintOrphanButton() {
-  const btn = $("purgeOrphans");
-  if (!btn) return;
-  const ids = orphanArticleIds();
-  const n = portalComments.filter((c) => ids.includes(c.articleId)).length;
-  btn.classList.toggle("hidden", n === 0);
-  btn.innerHTML = `${ICO("trash")} Počisti ostanke izbrisanih novic (${n})`;
-}
-
-function renderPortalComments() {
-  const wrap = $("adminComments");
-  if (!wrap) return;
-  paintOrphanButton();
-  const roots = portalRoots();
-  if ($("adminCommentsEmpty")) $("adminCommentsEmpty").classList.toggle("hidden", roots.length > 0);
-
-  wrap.innerHTML = roots.map((c) => {
-    const replies = portalComments
-      .filter((r) => r.parentId === c.id)
-      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    return `
-      <article class="thread">
-        <button class="thread-article" type="button" data-article="${escapeHtml(c.articleId || "")}">
-          ${ICO("list")} ${escapeHtml(articleTitleById(c.articleId))}
-        </button>
-        ${portalCommentRow(c)}
-        ${replies.length ? `<div class="c-replies">${replies.map(portalCommentRow).join("")}</div>` : ""}
-        <form class="c-reply-form" data-reply-to="${escapeHtml(c.id)}" data-reply-article="${escapeHtml(c.articleId || "")}">
-          <img src="${escapeHtml(profile.avatar)}" alt="" onerror="this.src='assets/mark.png'" />
-          <input class="text-input" type="text" required
-                 placeholder="Odgovori kot ${escapeHtml(profile.name)} — ${escapeHtml(profile.role || "Urednik")}…" />
-          <button class="btn btn-primary btn-small" type="submit">Odgovori</button>
-        </form>
-      </article>`;
-  }).join("");
-
-  wrap.querySelectorAll(".c-reply-form").forEach((form) => {
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const input = form.querySelector("input");
-      const text = input.value.trim();
-      if (!text) return;
-      input.value = "";
-      await postOfficialReply(form.dataset.replyArticle, form.dataset.replyTo, text);
-    });
-  });
-  wrap.querySelectorAll("[data-pdelete]").forEach((btn) => {
-    btn.addEventListener("click", () => deletePortalComment(btn.dataset.particle, btn.dataset.pdelete));
-  });
-  wrap.querySelectorAll("[data-article]").forEach((btn) => {
-    btn.addEventListener("click", () => { if (btn.dataset.article) navigate("clanek.html?id=" + encodeURIComponent(btn.dataset.article)); });
-  });
-  wrap.querySelectorAll("[data-open-user]").forEach((el) => {
-    el.addEventListener("click", () => { switchPortalTab("users"); openUserDrawer(el.dataset.openUser); });
-  });
-}
-
-async function postOfficialReply(articleId, parentId, text) {
-  if (!articleId) return;
-  const a = officialAuthor();
-  const reply = {
-    id: makeId(),
-    name: a.name,
-    avatar: a.avatar,
-    userId: a.userId,
-    role: a.role,
-    official: true,
-    parentId: parentId || null,
-    text,
-    date: new Date().toISOString()
-  };
-  const list = loadLocalComments(articleId).concat(reply);
-  saveLocalComments(articleId, list);
-  portalComments = [{ ...reply, articleId }, ...portalComments];
-  renderPortal();
-  if (fbReady() && FB.saveComment) {
-    try { await FB.saveComment(articleId, reply); } catch (e) { /* offline */ }
-  }
-}
-
-async function deletePortalComment(articleId, id) {
-  if (!confirm("Ali res želite izbrisati ta komentar?")) return;
-  if (articleId) {
-    const list = loadLocalComments(articleId).filter((x) => x.id !== id && x.parentId !== id);
-    saveLocalComments(articleId, list);
-  }
-  const removed = portalComments.filter((c) => c.id === id || c.parentId === id);
-  portalComments = portalComments.filter((c) => c.id !== id && c.parentId !== id);
-  renderPortal();
-  if (fbReady() && FB.deleteComment) {
-    for (const c of removed) {
-      try { await FB.deleteComment(c.articleId || articleId, c.id); } catch (e) { /* offline */ }
-    }
-  }
-}
-
-/* ---------- Uporabniki ---------- */
-function sortedPortalUsers() {
-  let list = [...portalUsers];
-  if (portalUserQuery) {
-    list = list.filter((u) => [u.name, u.email].filter(Boolean).join(" ").toLowerCase().includes(portalUserQuery));
-  }
-  if (portalUserSort === "active") list.sort((a, b) => statsForUser(b.id).comments - statsForUser(a.id).comments);
-  else if (portalUserSort === "media") {
-    list.sort((a, b) => {
-      const sa = statsForUser(a.id), sb = statsForUser(b.id);
-      return (sb.images + sb.links) - (sa.images + sa.links);
-    });
-  } else list.sort((a, b) => String(b.lastSeen || "").localeCompare(String(a.lastSeen || "")));
-  return list;
-}
-
-function userCardHtml(u) {
-  const st = statsForUser(u.id);
-  const r = getRoleForUser(u.id);
-  const banned = r.bannedUntil > Date.now();
-  const roleChip = r.role === "admin"
-    ? `<span class="u-chip accent">${ICO("star")} Admin</span>`
-    : r.role === "moderator" ? `<span class="u-chip accent">${ICO("star")} Moderator</span>` : "";
-  return `
-    <li>
-      <button class="user-card ${banned ? "is-banned" : ""}" type="button" data-uid="${escapeHtml(u.id)}">
-        <div class="user-card-top">
-          <img src="${escapeHtml(u.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'" />
-          <div>
-            <strong>${escapeHtml(u.name || "Uporabnik")}</strong>
-            ${u.email ? `<span class="u-place">${escapeHtml(u.email)}</span>` : ""}
-          </div>
-        </div>
-        <div class="user-chips">
-          <span class="u-chip accent">${ICO("quote")} ${st.comments}</span>
-          <span class="u-chip">${ICO("image")} ${st.images}</span>
-          <span class="u-chip">${ICO("link")} ${st.links}</span>
-          ${roleChip}
-          ${banned ? `<span class="u-chip warn">Banan</span>` : ""}
-        </div>
-        <div class="u-last">${ICO("orbit")} Nazadnje ${escapeHtml(relTime(st.last || u.lastSeen))}</div>
-      </button>
-    </li>`;
-}
-
-function renderUsersList() {
-  const ul = $("usersList");
-  if (!ul) return;
-  const list = sortedPortalUsers();
-  if ($("usersListEmpty")) $("usersListEmpty").classList.toggle("hidden", list.length > 0);
-  ul.innerHTML = list.map(userCardHtml).join("");
-  ul.querySelectorAll("[data-uid]").forEach((card) => {
-    card.addEventListener("click", () => openUserDrawer(card.dataset.uid));
-  });
-
-  const compact = $("profileUsers");
-  if (compact) {
-    const top = [...portalUsers].sort((a, b) => statsForUser(b.id).comments - statsForUser(a.id).comments).slice(0, 6);
-    compact.innerHTML = top.length
-      ? top.map(userCardHtml).join("")
-      : `<p class="admin-empty">Skupnost je še prazna — kartice se pojavijo, ko kdo komentira.</p>`;
-    compact.querySelectorAll("[data-uid]").forEach((card) => {
-      card.addEventListener("click", () => { switchPortalTab("users"); openUserDrawer(card.dataset.uid); });
-    });
-  }
-}
-
-function openUserDrawer(id) {
-  const drawer = $("userDrawer");
-  const u = portalUsers.find((x) => x.id === id);
-  if (!drawer || !u) return;
-  const st = statsForUser(u.id);
-  const r = getRoleForUser(u.id);
-  const banned = r.bannedUntil > Date.now();
-  const images = st.list.filter((c) => c.image);
-  const links = st.list.filter((c) => c.link);
-  const roleLabel = r.role === "admin" ? "Admin" : r.role === "moderator" ? "Moderator" : "Uporabnik";
-
-  $("userDrawerInner").innerHTML = `
-    <div class="drawer-head">
-      <div class="drawer-id">
-        <img src="${escapeHtml(u.avatar || "assets/mark.png")}" alt="" onerror="this.src='assets/mark.png'" />
-        <div>
-          <h2>${escapeHtml(u.name || "Uporabnik")}</h2>
-          <p>${ICO("orbit")} Nazadnje ${escapeHtml(relTime(st.last || u.lastSeen))}</p>
-          ${u.email ? `<p>${escapeHtml(u.email)}</p>` : ""}
-        </div>
-      </div>
-      <button class="mini-icon-btn" type="button" id="drawerClose" aria-label="Zapri">${ICO("remove")}</button>
-    </div>
-
-    <div class="drawer-stats">
-      <div class="drawer-stat"><b>${st.comments}</b><span>Komentarjev</span></div>
-      <div class="drawer-stat"><b>${st.images}</b><span>Slik</span></div>
-      <div class="drawer-stat"><b>${st.links}</b><span>Povezav</span></div>
-    </div>
-
-    <div class="drawer-section">
-      <h3>${ICO("star")} Vloga in moderiranje</h3>
-      <p class="modal-sub">Trenutno: <strong>${roleLabel}</strong>${banned ? ` · banan do ${escapeHtml(formatDate(new Date(r.bannedUntil).toISOString().slice(0, 10)))}` : ""}</p>
-      <div class="drawer-roles">
-        ${r.role !== "moderator" ? `<button class="btn btn-small" type="button" data-action="moderator">Moderator</button>` : ""}
-        ${r.role !== "admin" ? `<button class="btn btn-small" type="button" data-action="admin">Admin</button>` : ""}
-        ${(r.role === "admin" || r.role === "moderator") ? `<button class="btn btn-ghost btn-small" type="button" data-action="demote">Navaden uporabnik</button>` : ""}
-        ${banned
-          ? `<button class="btn btn-ghost btn-small" type="button" data-action="unban">Odban</button>`
-          : `<button class="btn btn-danger-ghost btn-small" type="button" data-action="ban-1">Ban 1 dan</button>
-             <button class="btn btn-danger-ghost btn-small" type="button" data-action="ban-7">7 dni</button>
-             <button class="btn btn-danger-ghost btn-small" type="button" data-action="ban-30">30 dni</button>`}
-      </div>
-    </div>
-
-    ${images.length ? `<div class="drawer-section">
-      <h3>${ICO("image")} Deljene slike</h3>
-      <div class="drawer-gallery">${images.slice(0, 9).map((c) => `<img src="${escapeHtml(c.image)}" alt="" loading="lazy" onerror="this.remove()" />`).join("")}</div>
-    </div>` : ""}
-
-    ${links.length ? `<div class="drawer-section">
-      <h3>${ICO("link")} Deljene povezave</h3>
-      <div class="drawer-links">${links.slice(0, 8).map((c) => `<a class="c-link" href="${escapeHtml(c.link)}" target="_blank" rel="noopener nofollow">${ICO("link")}${escapeHtml(c.link.replace(/^https?:\/\//, "").slice(0, 42))}</a>`).join("")}</div>
-    </div>` : ""}
-
-    <div class="drawer-section drawer-danger">
-      <h3>${ICO("trash")} Izbriši uporabnika</h3>
-      <p class="modal-sub">Odstrani profil, vlogo in vse komentarje tega uporabnika — tudi iz oblačne shrambe.</p>
-      <button class="btn btn-danger-ghost btn-small" type="button" id="deleteUserBtn">${ICO("trash")} Izbriši uporabnika</button>
-    </div>
-
-    <div class="drawer-section">
-      <h3>${ICO("quote")} Komentarji</h3>
-      <div class="mini-list">
-        ${st.list.length ? st.list.slice(0, 20).map((c) => `
-          <div class="mini-row">
-            <div class="mini-body">
-              <strong>${escapeHtml(articleTitleById(c.articleId).slice(0, 50))}</strong>
-              <p>${escapeHtml(c.text || "")}</p>
-              <div class="meta"><span class="meta-i">${ICO("orbit")}${escapeHtml(relTime(c.date))}</span></div>
-            </div>
-          </div>`).join("") : `<p class="admin-empty">Ta uporabnik še ni komentiral.</p>`}
-      </div>
-    </div>`;
-
-  drawer.classList.remove("hidden");
-  drawer.setAttribute("aria-hidden", "false");
-  $("drawerClose").addEventListener("click", closeUserDrawer);
-  if ($("deleteUserBtn")) $("deleteUserBtn").addEventListener("click", () => { deleteUserAccount(u); });
-  drawer.querySelectorAll("[data-action]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const now = Date.now();
-      switch (btn.dataset.action) {
-        case "moderator": setUserRole(u.id, "moderator"); break;
-        case "admin": setUserRole(u.id, "admin"); break;
-        case "demote": setUserRole(u.id, "user"); break;
-        case "ban-1": setUserRole(u.id, undefined, now + 86400000); break;
-        case "ban-7": setUserRole(u.id, undefined, now + 7 * 86400000); break;
-        case "ban-30": setUserRole(u.id, undefined, now + 30 * 86400000); break;
-        case "unban": setUserRole(u.id, undefined, null); break;
-      }
-      openUserDrawer(u.id);
-    });
-  });
-}
-
-/* Popolnoma odstrani uporabnika: profil, vlogo in vse njegove komentarje */
-async function deleteUserAccount(user) {
-  if (!user || !user.id) return;
-  const st = statsForUser(user.id);
-  const msg = st.comments
-    ? `Izbrišem uporabnika »${user.name || "Uporabnik"}«?\n\nOdstranjeni bodo njegov profil in ${st.comments} ${st.comments === 1 ? "komentar" : "komentarjev"} (tudi iz oblaka). Tega ni mogoče razveljaviti.`
-    : `Izbrišem uporabnika »${user.name || "Uporabnik"}«?\n\nProfil bo odstranjen tudi iz oblaka. Tega ni mogoče razveljaviti.`;
-  if (!confirm(msg)) return;
-
-  // 1) njegovi komentarji (lokalno + oblak)
-  const mine = portalComments.filter((c) => c.userId === user.id);
-  const byArticle = {};
-  mine.forEach((c) => { (byArticle[c.articleId] = byArticle[c.articleId] || []).push(c); });
-  Object.entries(byArticle).forEach(([articleId, list]) => {
-    const ids = new Set(list.map((c) => c.id));
-    const keep = loadLocalComments(articleId).filter((c) => !ids.has(c.id) && !ids.has(c.parentId));
-    saveLocalComments(articleId, keep);
-  });
-  portalComments = portalComments.filter((c) => c.userId !== user.id && !mine.some((m) => m.id === c.parentId));
-
-  // 2) profil in vloga
-  portalUsers = portalUsers.filter((u) => u.id !== user.id);
-  delete roles[user.id];
-  saveLocalRoles();
-  try {
-    const arr = JSON.parse(localStorage.getItem("astronomski-utrinek-users-v1") || "[]");
-    localStorage.setItem(
-      "astronomski-utrinek-users-v1",
-      JSON.stringify((Array.isArray(arr) ? arr : []).filter((u) => u.id !== user.id))
-    );
-  } catch (e) { /* ignore */ }
-
-  closeUserDrawer();
-  renderPortal();
-
-  // 3) oblak
-  if (fbReady()) {
-    try {
-      for (const c of mine) {
-        if (FB.deleteComment) await FB.deleteComment(c.articleId, c.id);
-      }
-      if (FB.deleteRole) await FB.deleteRole(user.id);
-      if (FB.deleteUser) await FB.deleteUser(user.id, user.email);
-      setCloudStatus("online");
-    } catch (e) { setCloudStatus("offline"); }
-  }
-  await refreshPortal();
-}
-
-function closeUserDrawer() {
-  const drawer = $("userDrawer");
-  if (!drawer) return;
-  drawer.classList.add("hidden");
-  drawer.setAttribute("aria-hidden", "true");
-}
-
-/* ---------- Moj profil ---------- */
-function renderPortalProfile() {
-  if (!$("profileStats")) return;
-  const replies = portalComments.filter((c) => c.official);
-  const reached = new Set(replies.map((r) => {
-    const parent = portalComments.find((c) => c.id === r.parentId);
-    return parent ? parent.userId : null;
-  }).filter(Boolean));
-
-  $("profileStats").innerHTML = `
-    <div><b>${replies.length}</b><span>Uradnih odgovorov</span></div>
-    <div><b>${reached.size}</b><span>Nagovorjenih bralcev</span></div>
-    <div><b>${ownArticles.length}</b><span>Objavljenih novic</span></div>`;
-
-  $("profileReplies").innerHTML = replies.length
-    ? replies.slice(0, 6).map((r) => {
-        const parent = portalComments.find((c) => c.id === r.parentId);
-        return `
-        <div class="mini-row">
-          <img class="mini-av" src="${escapeHtml(r.avatar || profile.avatar)}" alt="" onerror="this.src='assets/mark.png'" />
-          <div class="mini-body">
-            <strong>${escapeHtml(parent ? "Odgovor: " + (parent.name || "bralec") : articleTitleById(r.articleId))}</strong>
-            <p>${escapeHtml(r.text || "")}</p>
-            <div class="meta"><span class="meta-i">${ICO("orbit")}${escapeHtml(relTime(r.date))}</span></div>
-          </div>
-        </div>`;
-      }).join("")
-    : `<p class="admin-empty">Še niste odgovorili na noben komentar.</p>`;
-}
-
 /* ---------- Zagon ---------- */
 async function init() {
-  buildStarfield();
   initChrome();
+  initTermsGate();
   syncRolesFromCloud();
   await syncProfileFromCloud();
   await syncCategoriesFromCloud();
 
   if (PAGE === "article") {
+    initReadProgress();
     await renderArticlePage();
-    initReveal();
     return;
   }
 
-  if (PAGE === "admin") {
-    initEditorLogin();
-    initAdmin();
-    initUsersAdmin();
-    await syncFromCloud();
-    await syncProfileFromCloud();
-    await syncCategoriesFromCloud();
-    await syncRolesFromCloud();
-    if (isOwner()) {
-      openAdmin();
-    } else {
-      showModal("loginModal");
-      hideModal("adminPanel");
-    }
-    return;
-  }
+  // Uredništvo (admin.js) nadaljuje, ko so skupni podatki pripravljeni.
+  if (PAGE === "admin") return;
 
   if (PAGE === "about") {
     paintPublicProfile();
-    initReveal();
     return;
   }
 
@@ -2879,13 +1979,11 @@ async function init() {
   }
 
   initFilters();
-  renderFeed();
-  initReveal();
-
-  // Takojšen prikaz iz predpomnilnika brskalnika (novice + izbor urednika),
+  // Takojšen prikaz iz predpomnilnika brskalnika (izbor urednika + novice),
   // šele nato tiha posodobitev iz oblaka.
   pickFeatured();
   renderFeatured();
+  renderFeed();
   await syncFromCloud();
   await syncCategoriesFromCloud();
   pickFeatured();
@@ -2893,4 +1991,5 @@ async function init() {
   renderFeed();
 }
 
-init();
+/* admin.js počaka na skupni zagon (profil, rubrike, vloge). */
+window.AUReady = init();

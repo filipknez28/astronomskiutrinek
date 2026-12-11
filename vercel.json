@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "trailingSlash": false,
+  "functions": {
+    "api/*.js": {
+      "includeFiles": "{clanek.html,firebase-config.js}",
+      "maxDuration": 10
+    }
+  },
   "redirects": [
     {
       "source": "/:path*",
@@ -13,6 +19,44 @@
       ],
       "destination": "https://astronomskiutrinek.top/:path*",
       "permanent": true
+    },
+    {
+      "source": "/clanek",
+      "has": [
+        {
+          "type": "query",
+          "key": "id",
+          "value": "(?<id>.+)"
+        }
+      ],
+      "destination": "/novica/:id",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/novica/:id/:slug",
+      "destination": "/api/clanek?id=:id&slug=:slug"
+    },
+    {
+      "source": "/novica/:id",
+      "destination": "/api/clanek?id=:id"
+    },
+    {
+      "source": "/slika/:id",
+      "destination": "/api/slika?id=:id"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/sitemap-news.xml",
+      "destination": "/api/sitemap?type=news"
+    },
+    {
+      "source": "/rss.xml",
+      "destination": "/api/rss"
     }
   ],
   "headers": [
@@ -80,6 +124,15 @@
       ]
     },
     {
+      "source": "/(css|fonts)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         {
@@ -95,12 +148,6 @@
           "value": "SAMEORIGIN"
         }
       ]
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/sitemap.xml",
-      "destination": "/api/sitemap"
     }
   ]
 }
