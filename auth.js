@@ -99,9 +99,14 @@
 
   async function saveCloudUser(user) {
     if (global.FB && FB.saveUser) {
-      try { await FB.saveUser({ id: user.id, name: user.name, email: user.email, avatar: user.avatar || "", provider: user.provider }); }
+      try { await FB.saveUser({ id: user.id, name: user.name, email: user.email, avatar: user.avatar || "", provider: user.provider, ...(user.termsAcceptedAt ? { termsAcceptedAt: user.termsAcceptedAt } : {}) }); }
       catch (e) { /* ignore */ }
     }
+  }
+
+  /* Kdaj je bralec v tem brskalniku potrdil pogoje uporabe (nastavi app.js ob potrditvi). */
+  function termsAt() {
+    try { return global.localStorage.getItem("au-terms-accepted") || new Date().toISOString(); } catch (e) { return new Date().toISOString(); }
   }
 
   async function register({ name, email, password, avatar }) {
@@ -118,7 +123,7 @@
         catch (e) { throw new Error(friendlyPasswordError(e)); }
         const g = cred.user;
         try { await g.updateProfile({ displayName: name }); } catch (e) { /* ignore */ }
-        const user = { id: g.uid, name, email, avatar: avatar || "", provider: "password" };
+        const user = { id: g.uid, name, email, avatar: avatar || "", provider: "password", termsAcceptedAt: termsAt() };
         rememberLocal(user);
         setSession(user);
         await saveCloudUser(user);
@@ -133,7 +138,8 @@
       email,
       avatar: avatar || "",
       pass: await digest(password),
-      provider: "local"
+      provider: "local",
+      termsAcceptedAt: termsAt()
     };
     users.push(user);
     saveUsers(users);
@@ -363,6 +369,8 @@
       avatar: g.photoURL || "",
       provider: "google"
     };
+    const accepted = termsAt();
+    if (accepted) user.termsAcceptedAt = accepted;
     const users = loadUsers().filter((u) => u.id !== user.id && u.email !== user.email);
     users.push({ ...user, pass: "" });
     saveUsers(users);

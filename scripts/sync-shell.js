@@ -12,7 +12,8 @@ const PAGES = {
   "clanek.html": "news",
   "o-strani.html": "about",
   "prijava.html": null,
-  "zasebnost.html": null
+  "zasebnost.html": null,
+  "pogoji.html": null
 };
 const read = (f) => fs.readFileSync(f, "utf8").replace(/\s+$/, "") + "\n";
 const SHELL = {

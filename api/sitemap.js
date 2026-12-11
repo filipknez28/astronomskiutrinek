@@ -6,7 +6,8 @@ const STATIC_PAGES = [
   { path: "/", changefreq: "daily", priority: "1.0" },
   { path: "/novice", changefreq: "daily", priority: "0.9" },
   { path: "/o-strani", changefreq: "monthly", priority: "0.5" },
-  { path: "/zasebnost", changefreq: "yearly", priority: "0.2" }
+  { path: "/zasebnost", changefreq: "yearly", priority: "0.2" },
+  { path: "/pogoji", changefreq: "yearly", priority: "0.2" }
 ];
 
 function urlset(articles) {

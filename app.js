@@ -1713,6 +1713,8 @@ function initAuthPage() {
       const tab = btn.dataset.authTab;
       if ($("loginForm")) $("loginForm").classList.toggle("hidden", tab !== "login");
       if ($("registerForm")) $("registerForm").classList.toggle("hidden", tab !== "register");
+      // Na zavihku »Nov profil« potrditev že vsebuje obrazec in velja tudi za Google.
+      if ($("googleTermsWrap")) $("googleTermsWrap").classList.toggle("hidden", tab === "register");
     });
   });
   if ($("loginForm")) {
@@ -1777,9 +1779,17 @@ function initAuthPage() {
       } catch (err) { showErr(err.message); }
     });
   }
+  // Soglasje s pogoji uporabe: zapomnimo si ga v tem brskalniku, v profil pa ga zapiše auth.js.
+  const TERMS_KEY = "au-terms-accepted";
+  const termsAccepted = () => { try { return !!localStorage.getItem(TERMS_KEY); } catch (e) { return false; } };
+  const rememberTerms = () => { try { if (!localStorage.getItem(TERMS_KEY)) localStorage.setItem(TERMS_KEY, new Date().toISOString()); } catch (e) { /* ignore */ } };
+  if ($("googleTerms") && termsAccepted()) $("googleTerms").checked = true;
+  if ($("regTerms") && termsAccepted()) $("regTerms").checked = true;
   if ($("registerForm")) {
     $("registerForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if ($("regTerms") && !$("regTerms").checked) { showErr("Za ustvarjanje profila se moraš strinjati s pogoji uporabe."); return; }
+      rememberTerms();
       try {
         await AUAuth.register({
           name: $("regName").value,
@@ -1794,6 +1804,9 @@ function initAuthPage() {
   }
   if ($("googleBtn")) {
     $("googleBtn").addEventListener("click", async () => {
+      const termsBox = $("registerForm") && !$("registerForm").classList.contains("hidden") ? $("regTerms") : $("googleTerms");
+      if (termsBox && !termsBox.checked) { showErr("Za nadaljevanje z Googlom se moraš strinjati s pogoji uporabe."); termsBox.focus(); return; }
+      rememberTerms();
       try {
         await AUAuth.loginGoogle();
         showErr("");

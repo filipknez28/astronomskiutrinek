@@ -617,6 +617,11 @@
   .composer-note { padding-left: 0; }
 }
 .data-status.is-error { color: var(--danger); }
+.auth-form label.terms-check, .terms-check { display: flex; align-items: flex-start; gap: 10px; font-size: 0.84rem; line-height: 1.5; color: var(--muted); cursor: pointer; }
+.terms-check input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+.terms-check a { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.terms-check a:hover { color: var(--accent); text-decoration-color: currentColor; }
+.terms-check-google { margin: 14px 0 12px; }
 .auth-forgot {
   justify-self: start; margin-top: -6px; padding: 0; background: none; border: 0;
   font: inherit; font-size: 0.82rem; color: var(--muted); cursor: pointer;

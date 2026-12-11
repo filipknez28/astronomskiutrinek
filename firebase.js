@@ -194,8 +194,9 @@ window.FB = (function () {
   async function saveUser(user) {
     if (!user || !user.id) return;
     const { pass, ...pub } = user; // zgoščeno geslo nikoli ne gre v oblak
+    // PATCH ohrani polja, ki jih posamezen klic ne pozna (npr. termsAcceptedAt); izbris računa prepiše vse (PUT).
     await req("users/" + encodeURIComponent(user.id), {
-      method: "PUT",
+      method: pub.deleted ? "PUT" : "PATCH",
       body: JSON.stringify(pub)
     });
   }
