@@ -100,7 +100,7 @@
       /* Glavna zgodba z zadnjega obiska takoj, sicer ogrodje (shrani jo saveLead v app.js). */
       (function () {
         var el = function (id) { return document.getElementById(id); }, s = null;
-        try { s = JSON.parse(localStorage.getItem("au-lead-v1")); } catch (e) { /* ignore */ }
+        try { s = JSON.parse(localStorage.getItem("astronomski-utrinek-lead-v1")); } catch (e) { /* ignore */ }
         if (!s || !s.title) { el("featuredCard").classList.add("is-loading"); return; }
         var img = el("featuredImg"), at = s.x + "% " + s.y + "%";
         img.src = s.image;
@@ -186,6 +186,6 @@
   <script src="editor.js?v=99e327f68f"></script>
   <script src="auth.js?v=fd1384cc1c"></script>
   <script src="icons.js?v=e465b404df"></script>
-  <script src="app.js?v=a02aa6da4b"></script>
+  <script src="app.js?v=9ba8e18a6c"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@ Slovenske novice o vesolju, planetih, raketah in opazovanju neba. Statična stra
 - **Novice** (`novice.html`), **O strani** (`o-strani.html`), **Prijava / profil**
   (`prijava.html`, lasten profil ali Google).
 - Novice se ob osvežitvi izrišejo takoj iz predpomnilnika brskalnika, oblak jih
-  posodobi v ozadju. Glavno zgodbo (`localStorage`, `au-lead-v1`) nariše že kratka
+  posodobi v ozadju. Glavno zgodbo (`localStorage`, `astronomski-utrinek-lead-v1`) nariše že kratka
   skripta v `index.html`; ob prvem obisku je do odgovora oblaka vidno ogrodje.
 - Iskanje ne loči velikih črk in strešic (»crna« najde »Črna«) in išče po naslovu,
   povzetku, rubrikah in besedilu članka.

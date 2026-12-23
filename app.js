@@ -875,7 +875,7 @@ function renderRails() {
 
 /* Zadnja glavna zgodba, shranjena posebej: skripta v index.html jo nariše še pred
    nalaganjem app.js, zato ob osvežitvi ni vmesne nadomestne slike. */
-const LEAD_KEY = "au-lead-v1";
+const LEAD_KEY = "astronomski-utrinek-lead-v1";
 function saveLead(a) {
   const f = imageFocus(a);
   const lead = {
