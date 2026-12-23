@@ -1532,15 +1532,20 @@ function renderUsers() {
   });
 }
 
-function setUserRole(userId, role, bannedUntil) {
+/* Vloga ali ban velja šele, ko ga sprejme oblak; do takrat ga ne kažemo kot urejenega. */
+async function setUserRole(userId, role, bannedUntil) {
   const cur = getRoleForUser(userId);
-  roles[userId] = {
+  const next = {
     ...cur,
     role: role || cur.role || "user",
     bannedUntil: bannedUntil === undefined ? cur.bannedUntil : bannedUntil
   };
+  if (!(await saveRoleToCloud(userId, next))) {
+    toast("Ni shranjeno: oblak spremembe ni sprejel. Preveri povezavo in Google prijavo, nato poskusi znova.");
+    return;
+  }
+  roles[userId] = next;
   saveLocalRoles();
-  saveRoleToCloud(userId, roles[userId]);
   if (AD.route.name === "uporabniki") renderUsers();
 }
 
@@ -1624,23 +1629,26 @@ function openUserDrawer(id) {
       <button class="btn btn-small btn-danger-ghost" type="button" id="deleteUserBtn">${ICO("trash")}Izbriši uporabnika</button>
     </section>` : ""}`;
 
+  drawer.dataset.uid = u.id;
   drawer.classList.remove("hidden");
   drawer.setAttribute("aria-hidden", "false");
   $("drawerClose").addEventListener("click", closeDrawer);
   if ($("deleteUserBtn")) $("deleteUserBtn").addEventListener("click", () => { deleteUserAccount(u); });
   drawer.querySelectorAll("[data-action]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const now = Date.now();
+      drawer.querySelectorAll("[data-action]").forEach((b) => { b.disabled = true; });
       switch (btn.dataset.action) {
-        case "moderator": setUserRole(u.id, "moderator"); break;
-        case "admin": setUserRole(u.id, "admin"); break;
-        case "demote": setUserRole(u.id, "user"); break;
-        case "ban-1": setUserRole(u.id, undefined, now + 86400000); break;
-        case "ban-7": setUserRole(u.id, undefined, now + 7 * 86400000); break;
-        case "ban-30": setUserRole(u.id, undefined, now + 30 * 86400000); break;
-        case "unban": setUserRole(u.id, undefined, null); break;
+        case "moderator": await setUserRole(u.id, "moderator"); break;
+        case "admin": await setUserRole(u.id, "admin"); break;
+        case "demote": await setUserRole(u.id, "user"); break;
+        case "ban-1": await setUserRole(u.id, undefined, now + 86400000); break;
+        case "ban-7": await setUserRole(u.id, undefined, now + 7 * 86400000); break;
+        case "ban-30": await setUserRole(u.id, undefined, now + 30 * 86400000); break;
+        case "unban": await setUserRole(u.id, undefined, null); break;
       }
-      openUserDrawer(u.id);
+      // Med shranjevanjem je urednik predal lahko zaprl ali odprl drugega bralca.
+      if (!drawer.classList.contains("hidden") && drawer.dataset.uid === u.id) openUserDrawer(u.id);
     });
   });
   setTimeout(() => { try { $("drawerClose").focus(); } catch (e) { /* ignore */ } }, 0);

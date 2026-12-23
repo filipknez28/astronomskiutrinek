@@ -1280,9 +1280,10 @@ async function syncRolesFromCloud() {
     }
   } catch (e) { /* offline */ }
 }
-function saveRoleToCloud(userId, obj) {
-  if (!fbReady() || !FB.saveRole) return;
-  FB.saveRole(userId, obj).catch(() => { /* offline */ });
+/* Vrne false, če oblak vloge ali bana ni sprejel (takrat tudi ne velja). */
+async function saveRoleToCloud(userId, obj) {
+  if (!fbReady() || !FB.saveRole) return true;
+  try { await FB.saveRole(userId, obj); return true; } catch (e) { return false; }
 }
 function getRoleForUser(userId) {
   return roles[userId] || { role: "user", bannedUntil: null };
@@ -1299,7 +1300,7 @@ function currentUserBanned() {
 function canModerateComments() {
   if (isOwner()) return true;
   const u = currentUser();
-  if (!u) return false;
+  if (!u || currentUserBanned()) return false;
   const r = getRoleForUser(u.id);
   return r.role === "moderator" || r.role === "admin";
 }
@@ -1329,13 +1330,16 @@ function saveLocalComments(articleId, list) {
   } catch (e) { /* ignore */ }
 }
 
-function canEditComment(c) {
+function isOwnComment(c) {
   const u = currentUser();
-  if (u && c.userId && u.id === c.userId) return true; // svoj komentar
-  return canModerateComments();
+  return !!(u && c.userId && u.id === c.userId);
+}
+/* Blokiran bralec svojih komentarjev ne spreminja več, lahko pa jih izbriše. */
+function canEditComment(c) {
+  return (isOwnComment(c) && !currentUserBanned()) || canModerateComments();
 }
 function canDeleteComment(c) {
-  return canEditComment(c);
+  return isOwnComment(c) || canModerateComments();
 }
 
 function renderCommentList(list) {
@@ -2046,7 +2050,7 @@ function safeUrl(u) {
 }
 
 function canPostOfficial() {
-  return canEditArticles();
+  return canEditArticles() && (isOwner() || !currentUserBanned());
 }
 
 function officialAuthor() {

@@ -541,6 +541,17 @@ function setFormCats(win, cats) {
   check("Banan uporabnik ne more komentirati",
     bannedArt.document.getElementById("commentForm").classList.contains("hidden") &&
     bannedArt.document.getElementById("commentGate").textContent.includes("onemogočeno"));
+  check("Banan bralec (tudi moderator) komentarjev ne ureja, svoje lahko izbriše",
+    bannedArt.eval(`canDeleteComment({ userId: "${uid}" }) && !canEditComment({ userId: "${uid}" }) && !canEditComment({ userId: "drug" }) && !canDeleteComment({ userId: "drug" })`));
+  drawer = openDrawer(uid);
+  const okSaveRole = FB.saveRole;
+  FB.saveRole = async () => { throw new Error("Firebase HTTP 401"); };
+  drawer.querySelector('[data-action="unban"]').click();
+  await tick(30);
+  check("Če oblak spremembe bana ne sprejme, urednik to izve in stanje ostane",
+    rd.getElementById("toast").textContent.includes("Ni shranjeno") &&
+    rd.getElementById("usersList").textContent.includes("Banan") && FB.roles[uid].bannedUntil > Date.now());
+  FB.saveRole = okSaveRole;
   drawer = openDrawer(uid);
   drawer.querySelector('[data-action="unban"]').click();
   await tick(30);
