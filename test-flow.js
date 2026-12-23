@@ -684,9 +684,25 @@ function setFormCats(win, cats) {
   searchHome.dispatchEvent(new homeFinal.MouseEvent("input", { bubbles: true }));
   await tick(300);
   check("Iskanje 'oblaka' vrne 1 novico", homeFinal.document.querySelectorAll("#feed .news-card").length === 1);
-  searchHome.value = "";
-  searchHome.dispatchEvent(new homeFinal.MouseEvent("input", { bubbles: true }));
-  await tick(300);
+  const searchFor = async (q) => {
+    searchHome.value = q;
+    searchHome.dispatchEvent(new homeFinal.MouseEvent("input", { bubbles: true }));
+    await tick(300);
+    return homeFinal.document.querySelectorAll("#feed .news-card").length;
+  };
+  check("Iskanje ne loči velikih črk in strešic, besede so lahko v poljubnem vrstnem redu",
+    (await searchFor("CLANEK oblaka")) === 1);
+  check("Med iskanjem je izpisano število zadetkov",
+    homeFinal.document.getElementById("feedInfo").textContent === "1 zadetek za »CLANEK oblaka«");
+  const noHits = await searchFor("xyzxyz");
+  const emptyBox = homeFinal.document.getElementById("feedStatus");
+  check("Brez zadetkov se pokažeta osončje in iskani niz",
+    noHits === 0 && !emptyBox.classList.contains("hidden") && !!emptyBox.querySelector("svg.empty-art") &&
+    emptyBox.querySelector(".empty-title").textContent === "Za »xyzxyz« ni zadetkov");
+  emptyBox.querySelector("button").click();
+  check("Gumb »Počisti iskanje« vrne vse novice",
+    searchHome.value === "" && emptyBox.classList.contains("hidden") &&
+    homeFinal.document.querySelectorAll("#feed .news-card").length === 1);
   const chipVesolje = [...homeFinal.document.querySelectorAll(".chip")].find((c) => c.dataset.filter === "Vesolje");
   chipVesolje.click();
   check("Filter 'Vesolje' vrne 1 novico", homeFinal.document.querySelectorAll("#feed .news-card").length === 1);
@@ -762,6 +778,33 @@ function setFormCats(win, cats) {
     instantWin.document.getElementById("featuredTitle").textContent === "Predpomnjena novica");
   check("Števec novic takoj pokaže pravo število",
     /1 novica/.test(instantWin.document.getElementById("feedInfo").textContent));
+
+  const slowFB = makeFB();
+  ["loadArticles", "loadSiteProfile", "loadSiteCategories"].forEach((k) => { slowFB[k] = () => new Promise(() => {}); });
+  const slowWin = boot("index.html", "http://localhost/index.html", {
+    FB: slowFB,
+    storage: { local: { "astronomski-utrinek-articles-v1": JSON.stringify(cached) } },
+    nav: { url: "" }
+  });
+  check("Glavna zgodba ne čaka na profil in rubrike iz oblaka",
+    slowWin.document.getElementById("featuredTitle").textContent === "Predpomnjena novica");
+
+  // Skripta v index.html nariše zgodbo z zadnjega obiska še pred app.js
+  const leadScript = (win) => win.eval([...win.document.querySelectorAll("main script")].map((s) => s.textContent).join("\n"));
+  const visited = boot("index.html", "http://localhost/index.html", { FB: makeFB(), nav: { url: "" } });
+  await tick(200);
+  const bare = (local) => {
+    const dom = new JSDOM(fs.readFileSync(path.join(__dirname, "index.html"), "utf8"), { url: "http://localhost/", runScripts: "outside-only" });
+    Object.entries(local).forEach(([k, v]) => dom.window.localStorage.setItem(k, v));
+    leadScript(dom.window);
+    return dom.window.document;
+  };
+  check("Ob osvežitvi je članek na mestu, še preden se naloži app.js",
+    bare(dumpStorage(visited).local).getElementById("featuredTitle").textContent === "Novica iz oblaka");
+  const firstVisit = bare({});
+  check("Prvi obisk pokaže ogrodje, ne nadomestne slike",
+    firstVisit.getElementById("featuredCard").classList.contains("is-loading") &&
+    !firstVisit.getElementById("featuredImg").getAttribute("src"));
 
   const loadingWin = boot("index.html", "http://localhost/index.html", { FB: silentFB, nav: { url: "" } });
   await tick(120);

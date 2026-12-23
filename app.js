@@ -171,8 +171,19 @@ function loadArticles() {
   } catch (e) { /* ignore */ }
   return [];
 }
-function saveArticles() {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(ownArticles)); } catch (e) { /* ignore */ }
+function saveArticles(list) {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(list || ownArticles)); return true; } catch (e) { return false; }
+}
+/* Predpomnilnik za naslednji obisk. Slike v člankih lahko presežejo prostor brskalnika;
+   takrat shranimo manj člankov: najprej tiste, ki jih v oblaku ni, nato izbor in najnovejše. */
+function cacheArticles(cloudIds) {
+  if (saveArticles()) return;
+  const rank = (a) => (!cloudIds.has(a.id) ? 0 : a.featured ? 1 : 2);
+  const list = allArticles().sort((a, b) => rank(a) - rank(b));
+  const localOnly = list.filter((a) => rank(a) === 0).length;
+  for (let n = Math.min(24, list.length - 1); n >= Math.max(1, localOnly); n = Math.floor(n / 2)) {
+    if (saveArticles(list.slice(0, n))) return;
+  }
 }
 
 function sanitizeCatName(name) {
@@ -628,10 +639,26 @@ function matchesFilters(a) {
   // Članek najdeš pod katerokoli izmed njegovih kategorij.
   if (currentFilter !== "Vse" && !catsOf(a).includes(currentFilter)) return false;
   if (searchTerm) {
-    const hay = (a.title + " " + a.summary + " " + a.content).toLowerCase();
-    if (!hay.includes(searchTerm)) return false;
+    const hay = searchText(a);
+    if (!foldText(searchTerm).split(/\s+/).every((word) => hay.includes(word))) return false;
   }
   return true;
+}
+
+/* Iskanje ne loči velikih črk in strešic (»crna« najde »Črna«) in išče po vidnem
+   besedilu, ne po HTML oznakah. Pripravljeno besedilo si zapomnimo za vsak članek. */
+function foldText(s) {
+  return String(s || "").toLowerCase().replace(/đ/g, "d").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+const searchTexts = new WeakMap();
+function searchText(a) {
+  let text = searchTexts.get(a);
+  if (text === undefined) {
+    const body = String(a.content || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ");
+    text = foldText([a.title, a.summary, catsOf(a).join(" "), body].join(" "));
+    searchTexts.set(a, text);
+  }
+  return text;
 }
 
 /* Kartica novice — enaka v mreži, rubrikah in pri "Več o temi". */
@@ -681,7 +708,11 @@ function isDefaultView() {
 
 /* Novice, ki so na naslovnici že izpostavljene (glavna zgodba + stranski seznam). */
 function highlightIds() {
-  if (PAGE !== "home" || !isDefaultView()) return [];
+  return isDefaultView() ? leadIds() : [];
+}
+/* Vrh naslovnice je med iskanjem enak, da stran pod prsti ne skoči. */
+function leadIds() {
+  if (PAGE !== "home") return [];
   const visible = allArticles().filter(isPublicVisible);
   if (visible.length < HIGHLIGHT_MIN || !featured) return [];
   return [featured.id].concat(visible.filter((a) => a.id !== featured.id).slice(0, 3).map((a) => a.id));
@@ -691,33 +722,72 @@ function nPlural(n) {
   return n === 1 ? "novica" : n === 2 ? "novici" : n === 3 || n === 4 ? "novice" : "novic";
 }
 
+function hitsPlural(n) {
+  const m = n % 100;
+  return m === 1 ? "zadetek" : m === 2 ? "zadetka" : m === 3 || m === 4 ? "zadetki" : "zadetkov";
+}
+
+/* Prazno stanje: osončje, kaj se je zgodilo in gumb, ki pelje naprej.
+   Slika se nariše enkrat, da se kroženje med tipkanjem ne začenja znova. */
+function renderEmpty(total) {
+  const box = $("feedStatus");
+  if (!box) return;
+  const query = searchQuery();
+  const inCat = currentFilter !== "Vse";
+  let title = "Še ni objavljenih novic", hint = "Prva prihaja kmalu!", action = "", run = null;
+  if (total && query) {
+    title = `Za »${query}« ni zadetkov`;
+    hint = inCat ? `Iskanje je omejeno na rubriko ${currentFilter}.` : "Poskusi s krajšo ali drugo besedo.";
+    action = inCat ? "Išči v vseh rubrikah" : "Počisti iskanje";
+    run = inCat ? () => { currentFilter = "Vse"; } : () => { $("searchInput").value = ""; searchTerm = ""; };
+  } else if (total) {
+    title = `V rubriki ${currentFilter} še ni novic`;
+    hint = "Poglej, kaj je novega drugje.";
+    action = "Pokaži vse novice";
+    run = () => { currentFilter = "Vse"; };
+  }
+  if (!box.querySelector(".empty-title")) {
+    box.innerHTML = (window.AUIcons && AUIcons.decoEmpty ? AUIcons.decoEmpty() : "") +
+      '<p class="empty-title"></p><p class="empty-hint"></p><button type="button" class="btn btn-small"></button>';
+  }
+  box.querySelector(".empty-title").textContent = title;
+  box.querySelector(".empty-hint").textContent = hint;
+  const btn = box.querySelector("button");
+  btn.textContent = action;
+  btn.classList.toggle("hidden", !action);
+  btn.onclick = () => {
+    run();
+    feedLimit = FEED_PAGE;
+    paintChips();
+    renderFeed();
+    if ($("searchInput")) $("searchInput").focus({ preventScroll: true });
+  };
+  box.classList.remove("hidden");
+}
+
+function searchQuery() {
+  return searchTerm && $("searchInput") ? $("searchInput").value.trim() : "";
+}
+
 function renderFeed() {
   const feed = $("feed");
   if (!feed) return;
   const list = allArticles().filter(isPublicVisible).filter(matchesFilters);
   const info = $("feedInfo");
   const more = $("feedMore");
+  renderSide();
 
   if (list.length === 0) {
     feed.innerHTML = "";
     if (more) more.classList.add("hidden");
-    const total = allArticles().length;
+    const total = allArticles().filter(isPublicVisible).length;
     // Dokler oblak še ni odgovoril, ne trdimo, da novic ni — prikažemo nalaganje.
     const loading = !total && !cloudSyncDone && fbReady();
-    const emptyMsg = loading
-      ? "Nalagam novice …"
-      : total
-        ? "Ni zadetkov za izbrani filter ali iskalni niz."
-        : "Še ni objavljenih novic. Prva prihaja kmalu!";
-    if (info) info.textContent = loading ? "Nalagam novice …" : (total ? emptyMsg : "Filip Knez");
-    if ($("feedStatus")) {
-      if (loading) {
-        $("feedStatus").classList.add("hidden");
-      } else {
-        $("feedStatus").classList.remove("hidden");
-        const art = window.AUIcons && AUIcons.decoEmpty ? AUIcons.decoEmpty() : "";
-        $("feedStatus").innerHTML = art + "<p>" + emptyMsg + "</p>";
-      }
+    if (info) info.textContent = loading ? "Nalagam novice …" : total ? "Ni zadetkov" : "Filip Knez";
+    if (loading) {
+      if ($("feedStatus")) $("feedStatus").classList.add("hidden");
+    } else {
+      renderEmpty(total);
     }
     renderRails();
     return;
@@ -733,27 +803,30 @@ function renderFeed() {
   const section = $("feedSection");
   if (section) section.classList.toggle("hidden", skip.length > 0 && rest.length === 0);
 
-  if (info) info.textContent = `${list.length} ${nPlural(list.length)} • Filip Knez`;
+  const query = searchQuery();
+  if (info) info.textContent = query
+    ? `${list.length} ${hitsPlural(list.length)} za »${query}«`
+    : `${list.length} ${nPlural(list.length)} • Filip Knez`;
 
   bindCards(feed);
-  renderSide();
   renderRails();
 }
 
 /* Stranski seznam ob glavni zgodbi: naslednje tri najnovejše. */
+let sideHtml = "";
 function renderSide() {
   const box = $("latestSide");
   if (!box) return;
-  const ids = highlightIds().slice(1);
+  const ids = leadIds().slice(1);
   // Brez stranskega seznama je glavna zgodba vodoravna (slika levo, besedilo desno).
   if (box.parentElement) box.parentElement.classList.toggle("is-solo", !ids.length);
   if (!ids.length) {
     box.classList.add("hidden");
-    box.innerHTML = "";
+    box.innerHTML = sideHtml = "";
     return;
   }
   const items = ids.map(findArticle).filter(Boolean);
-  box.innerHTML = `<h2 class="side-head">Zadnje novice</h2>` + items.map((a) => {
+  const html = `<h2 class="side-head">Zadnje novice</h2>` + items.map((a) => {
     const f = imageFocus(a);
     const thumb = a.image
       ? `<div class="side-thumb"><img src="${escapeHtml(a.image)}" alt="" loading="lazy" style="object-position:${f.x}% ${f.y}%" onerror="this.remove()" /></div>`
@@ -768,6 +841,8 @@ function renderSide() {
         ${thumb}
       </a>`;
   }).join("");
+  if (html === sideHtml) return;
+  box.innerHTML = sideHtml = html;
   box.classList.remove("hidden");
   bindCards(box);
 }
@@ -798,10 +873,36 @@ function renderRails() {
   bindCards(box);
 }
 
+/* Zadnja glavna zgodba, shranjena posebej: skripta v index.html jo nariše še pred
+   nalaganjem app.js, zato ob osvežitvi ni vmesne nadomestne slike. */
+const LEAD_KEY = "au-lead-v1";
+function saveLead(a) {
+  const f = imageFocus(a);
+  const lead = {
+    title: a.title, summary: a.summary || "", meta: $("featuredMeta").textContent, href: articleUrl(a),
+    image: a.image || "assets/hero.jpg", x: f.x, y: f.y, z: f.z, solo: !leadIds().length
+  };
+  const put = () => localStorage.setItem(LEAD_KEY, JSON.stringify(lead));
+  try {
+    put();
+  } catch (e) {
+    // Ni prostora za sliko base64: shranimo povezavo nanjo.
+    lead.image = shareImageUrl(a);
+    try { put(); } catch (err) { forgetLead(); }
+  }
+}
+function forgetLead() {
+  try { localStorage.removeItem(LEAD_KEY); } catch (e) { /* ignore */ }
+}
+
 function renderFeatured() {
   if (!$("featuredTitle")) return;
+  // Dokler ne vemo, katera zgodba je glavna, ostane shranjena zgodba ali ogrodje.
+  if (!featured && !cloudSyncDone && fbReady()) return;
+  $("featuredCard").classList.remove("is-loading");
   const summary = $("featuredSummary");
   if (!featured) {
+    forgetLead();
     if ($("featuredImg")) $("featuredImg").src = "assets/hero.jpg";
     $("featuredTitle").textContent = "Astronomski Utrinek";
     if ($("featuredBadge")) $("featuredBadge").textContent = "Novice iz vesolja";
@@ -810,7 +911,8 @@ function renderFeatured() {
     if ($("featuredLink")) { $("featuredLink").href = "novice.html"; $("featuredLink").onclick = null; }
     return;
   }
-  $("featuredImg").src = featured.image || "assets/hero.jpg";
+  const src = featured.image || "assets/hero.jpg";
+  if ($("featuredImg").getAttribute("src") !== src) $("featuredImg").src = src;
   $("featuredImg").alt = featured.title;
   applyFocus($("featuredImg"), featured);
   $("featuredTitle").textContent = featured.title;
@@ -819,6 +921,7 @@ function renderFeatured() {
   $("featuredMeta").textContent = featured.date
     ? authorOf(featured) + ", " + formatDate(featured.date)
     : authorOf(featured);
+  if (cloudSyncDone) saveLead(featured);
   // Prava povezava (iskalniki ji sledijo); klik si zapomni članek za takojšen prikaz.
   const link = $("featuredLink");
   if (!link) return;
@@ -1080,6 +1183,7 @@ async function syncFromCloud() {
     const remote = await FB.loadArticles();
     if (Array.isArray(remote) && remote.length) {
       const map = new Map(remote.map((a) => [a.id, a]));
+      const cloudIds = new Set(map.keys());
       // lokalni članki, ki jih še ni v oblaku, ostanejo
       ownArticles.forEach((a) => {
         if (!map.has(a.id)) map.set(a.id, a);
@@ -1087,7 +1191,7 @@ async function syncFromCloud() {
       ownArticles = [...map.values()];
       // Predpomnilnik brskalnika: ob naslednji osvežitvi se stran izriše takoj,
       // še preden Firebase odgovori.
-      saveArticles();
+      cacheArticles(cloudIds);
     }
     setCloudStatus("online");
   } catch (e) {
@@ -1099,6 +1203,7 @@ async function syncFromCloud() {
 
 
 /* ---------- Filtri in iskanje ---------- */
+let wantedFilter = ""; // rubrika iz povezave (?k=…), ki je ta brskalnik še ne pozna
 function initFilters() {
   if (!$("chips") || !$("searchInput")) return;
   try {
@@ -1110,6 +1215,7 @@ function initFilters() {
     }
     const k = params.get("k");
     if (k && categories.includes(k)) currentFilter = k;
+    else wantedFilter = k || "";
   } catch (e) { /* ignore */ }
   paintChips();
   const moreBtn = $("feedMoreBtn");
@@ -1121,6 +1227,7 @@ function initFilters() {
     const chip = e.target.closest(".chip");
     if (!chip) return;
     currentFilter = chip.dataset.filter;
+    wantedFilter = "";
     feedLimit = FEED_PAGE;
     document.querySelectorAll("#chips .chip").forEach((c) => {
       c.classList.toggle("is-active", c === chip);
@@ -1956,6 +2063,25 @@ async function init() {
   initChrome();
   initTermsGate();
   syncRolesFromCloud();
+
+  // Strani z novicami se najprej izrišejo iz predpomnilnika brskalnika,
+  // šele nato tiho posodobijo iz oblaka.
+  if (PAGE === "home" || PAGE === "news") {
+    initFilters();
+    pickFeatured();
+    renderFeatured();
+    renderFeed();
+    await Promise.all([syncProfileFromCloud(), syncCategoriesFromCloud(), syncFromCloud()]);
+    if (wantedFilter && currentFilter === "Vse" && categories.includes(wantedFilter)) {
+      currentFilter = wantedFilter;
+      paintChips();
+    }
+    pickFeatured();
+    renderFeatured();
+    renderFeed();
+    return;
+  }
+
   await syncProfileFromCloud();
   await syncCategoriesFromCloud();
 
@@ -1975,20 +2101,7 @@ async function init() {
 
   if (PAGE === "auth") {
     initAuthPage();
-    return;
   }
-
-  initFilters();
-  // Takojšen prikaz iz predpomnilnika brskalnika (izbor urednika + novice),
-  // šele nato tiha posodobitev iz oblaka.
-  pickFeatured();
-  renderFeatured();
-  renderFeed();
-  await syncFromCloud();
-  await syncCategoriesFromCloud();
-  pickFeatured();
-  renderFeatured();
-  renderFeed();
 }
 
 /* admin.js počaka na skupni zagon (profil, rubrike, vloge). */

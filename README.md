@@ -13,7 +13,10 @@ Slovenske novice o vesolju, planetih, raketah in opazovanju neba. Statična stra
 - **Novice** (`novice.html`), **O strani** (`o-strani.html`), **Prijava / profil**
   (`prijava.html`, lasten profil ali Google).
 - Novice se ob osvežitvi izrišejo takoj iz predpomnilnika brskalnika, oblak jih
-  posodobi v ozadju.
+  posodobi v ozadju. Glavno zgodbo (`localStorage`, `au-lead-v1`) nariše že kratka
+  skripta v `index.html`; ob prvem obisku je do odgovora oblaka vidno ogrodje.
+- Iskanje ne loči velikih črk in strešic (»crna« najde »Črna«) in išče po naslovu,
+  povzetku, rubrikah in besedilu članka.
 - **Zasebnost in piškotki** (`zasebnost.html`, `/zasebnost`): politika zasebnosti
   (upravljavec, podatki, pravne podlage, obdelovalci, hramba, piškotki, pravice).
   Ko se spremeni način dela s podatki (nov ponudnik, nov piškotek), posodobi to stran
