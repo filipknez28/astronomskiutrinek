@@ -65,18 +65,61 @@
     return '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + "</svg>";
   }
 
+  /* Osončje za prazno stanje (iskanje brez zadetkov, še ni novic).
+     Planeti krožijo okrog Sonca in so vedno osvetljeni z njegove strani: notranjost
+     tira je na desni v smeri gibanja, zato se svetla stran obrača skupaj s tirom.
+     Pri »zmanjšaj gibanje« je ista slika mirujoča. */
+  const SUN = { x: 200, y: 92 };
+  const PLANETS = [
+    { rx: 50, ry: 17, r: 3.2, tone: "#a9a39b", dark: "#4a4744", at: 0.62, dur: 14 },
+    { rx: 86, ry: 29, r: 5.6, tone: "#7fb2ff", dark: "#1c3a78", at: 0.09, dur: 24 },
+    { rx: 124, ry: 42, r: 4.6, tone: "#e8855a", dark: "#6b2c1c", at: 0.42, dur: 38 },
+    { rx: 172, ry: 58, r: 7.4, tone: "#f0d5a0", dark: "#75572c", at: 0.86, dur: 64, ring: true }
+  ];
+
+  function planetSvg(p, i, still) {
+    const n = (v) => v.toFixed(2);
+    const ring = (front) => p.ring
+      ? `<path d="M-14 0A14 4.2 0 0 ${front ? 0 : 1} 14 0" transform="rotate(-16)" stroke="#d9b877" stroke-width="1.8" stroke-opacity="${front ? ".95" : ".5"}"/>`
+      : "";
+    const ball = `<circle r="${p.r}" fill="url(#au-p${i})"/>`;
+    if (still) {
+      const t = p.at * 2 * Math.PI;
+      const x = SUN.x + p.rx * Math.cos(t), y = SUN.y + p.ry * Math.sin(t);
+      const turn = Math.atan2(p.ry * Math.cos(t), -p.rx * Math.sin(t)) * 180 / Math.PI;
+      return `<g transform="translate(${n(x)} ${n(y)})">${ring(false)}<g transform="rotate(${n(turn)})">${ball}</g>${ring(true)}</g>`;
+    }
+    const path = `M${SUN.x + p.rx} ${SUN.y}a${p.rx} ${p.ry} 0 1 1 ${-2 * p.rx} 0a${p.rx} ${p.ry} 0 1 1 ${2 * p.rx} 0`;
+    const move = (rotate) => `<animateMotion path="${path}" dur="${p.dur}s" begin="${n(-p.at * p.dur)}s" repeatCount="indefinite" rotate="${rotate}"/>`;
+    return (p.ring ? `<g>${ring(false)}${move("0")}</g>` : "") +
+      `<g>${ball}${move("auto")}</g>` +
+      (p.ring ? `<g>${ring(true)}${move("0")}</g>` : "");
+  }
+
   function decoEmpty() {
+    const still = !!(global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const stars = [
+      [22, 40, 0.9, 0.5], [58, 16, 1.2, 0.8], [104, 34, 0.7, 0.45], [148, 12, 0.9, 0.6], [262, 20, 0.8, 0.5],
+      [352, 28, 1.1, 0.7], [382, 58, 0.8, 0.5], [14, 128, 1, 0.55], [74, 162, 0.8, 0.5], [156, 172, 1.1, 0.65],
+      [286, 168, 0.8, 0.5], [352, 146, 1.2, 0.75]
+    ];
+    const grads = PLANETS.map((p, i) =>
+      `<radialGradient id="au-p${i}" cx=".5" cy=".82" r=".85"><stop offset="0" stop-color="${p.tone}"/><stop offset=".45" stop-color="${p.tone}"/><stop offset="1" stop-color="${p.dark}"/></radialGradient>`).join("");
     return (
-      '<svg class="empty-art" viewBox="0 0 280 160" fill="none" aria-hidden="true">' +
-        '<ellipse cx="140" cy="86" rx="92" ry="28" stroke="currentColor" stroke-opacity=".22"/>' +
-        '<ellipse cx="140" cy="86" rx="58" ry="16" stroke="currentColor" stroke-opacity=".18"/>' +
-        '<circle cx="140" cy="86" r="10" fill="currentColor" fill-opacity=".9"/>' +
-        '<circle cx="218" cy="68" r="4" fill="currentColor" fill-opacity=".7"/>' +
-        '<path d="M214 64 248 34" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/>' +
-        '<path d="M210 60 228 38" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/>' +
-        '<circle cx="86" cy="52" r="1.6" fill="currentColor" fill-opacity=".55"/>' +
-        '<circle cx="168" cy="40" r="1.2" fill="currentColor" fill-opacity=".4"/>' +
-        '<circle cx="52" cy="96" r="1.3" fill="currentColor" fill-opacity=".35"/>' +
+      '<svg class="empty-art" viewBox="0 0 400 184" fill="none" aria-hidden="true">' +
+        "<defs>" + grads +
+          '<radialGradient id="au-sun"><stop offset="0" stop-color="#fff3d6"/><stop offset=".55" stop-color="#ffc76f"/><stop offset="1" stop-color="#ff9d2e"/></radialGradient>' +
+          '<radialGradient id="au-glow"><stop offset=".15" stop-color="#ffb454" stop-opacity=".5"/><stop offset=".45" stop-color="#ffb454" stop-opacity=".13"/><stop offset="1" stop-color="#ffb454" stop-opacity="0"/></radialGradient>' +
+          '<linearGradient id="au-tail" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>' +
+        "</defs>" +
+        stars.map((s) => `<circle cx="${s[0]}" cy="${s[1]}" r="${s[2]}" fill="#dfe6fa" fill-opacity="${s[3]}"/>`).join("") +
+        '<path class="empty-meteor" d="M372 8 330 32" stroke="url(#au-tail)" stroke-width="1.6" stroke-linecap="round"/>' +
+        `<g transform="rotate(-7 ${SUN.x} ${SUN.y})">` +
+          PLANETS.map((p) => `<ellipse cx="${SUN.x}" cy="${SUN.y}" rx="${p.rx}" ry="${p.ry}" stroke="#8fa3d4" stroke-opacity=".3"/>`).join("") +
+          `<circle cx="${SUN.x}" cy="${SUN.y}" r="46" fill="url(#au-glow)"/>` +
+          `<circle cx="${SUN.x}" cy="${SUN.y}" r="10.5" fill="url(#au-sun)"/>` +
+          PLANETS.map((p, i) => planetSvg(p, i, still)).join("") +
+        "</g>" +
       "</svg>"
     );
   }
