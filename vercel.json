@@ -1,10 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "",
   "cleanUrls": true,
   "trailingSlash": false,
   "functions": {
     "api/*.js": {
+      "installCommand": "",
       "includeFiles": "{clanek.html,404.html,firebase-config.js}",
       "maxDuration": 10
     }
