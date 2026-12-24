@@ -476,7 +476,7 @@ function renderSky() {
   if (!fresh) return;
   const parts = {};
   sky.planets.forEach((p) => { (parts[p.part] = parts[p.part] || []).push(p.name); });
-  const planets = Object.keys(parts).map((k) => `${parts[k].join(" in ")} ${k}`).join(", ");
+  const planets = Object.keys(parts).map((k) => `${S.listed(parts[k])} ${k}`).join(", ");
   const item = (label, value, cls) => (value ? `<span class="sky-item${cls || ""}"><small>${escapeHtml(label)}</small>${escapeHtml(value)}</span>` : "");
   box.innerHTML = `
     <a class="sky-link" href="/nebo">

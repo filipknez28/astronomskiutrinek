@@ -287,6 +287,8 @@ const tests = {
     check("vsak članek je na naslovnici le enkrat", ids.length >= 7 && new Set(ids).size === ids.length && !ids.includes("demo-003"), ids);
     check("rubrike v glavi", b.$$("#chips a").map((x) => x.textContent.trim()).join() === "Vse novice,Vesolje,Planeti,Rakete,Opazovanje,Raziskave", b.text("#chips"));
     check("pas z nebom nocoj", b.seen("#skyStrip") && /Luna/i.test(b.text("#skyStrip")), b.text("#skyStrip"));
+    b.w.eval(`site.sky = { ...site.sky, next: null, planets: [["Merkur", "proti jutru"], ["Venera", "proti jutru"], ["Mars", "proti jutru"], ["Saturn", "zvečer"]].map(([name, part]) => ({ name, part })) }; renderSky();`);
+    check("pas našteje planete in izpusti dogodek, če ga ni", /Merkur, Venera in Mars proti jutru, Saturn zvečer$/.test(b.text("#skyStrip").trim()), b.text("#skyStrip"));
     check("nič ne gre na tuje strežnike", b.outside.length === 0, b.outside);
     const menu = () => b.$(".site-header").classList.contains("nav-open") && b.d.body.classList.contains("nav-lock") && b.$(".nav-toggle").getAttribute("aria-expanded") === "true";
     b.click(".nav-toggle"); const opened = menu(); b.key("body", "Escape");
@@ -722,8 +724,10 @@ const tests = {
   const server = require("./scripts/dev-server.js").createServer({ demo: { port, articles: 24 } });
   await new Promise((r) => server.listen(port, r));
   const only = process.argv[2]; // node test-flow.js Račun → le razdelki s to besedo
-  for (const [name, run] of Object.entries(tests)) {
-    if (only && !name.toLowerCase().includes(only.toLowerCase())) continue;
+  const chosen = Object.entries(tests).filter(([name]) => !only || name.toLowerCase().includes(only.toLowerCase()));
+  if (!chosen.length) { console.log("Takega razdelka ni."); process.exit(1); }
+  if (chosen[0][0] !== Object.keys(tests)[0]) (await office()).close(); // kazalo člankov sicer pripravi prvi razdelek
+  for (const [name, run] of chosen) {
     const t = Date.now(), n = failed.length;
     try { await run(); }
     catch (e) { check(`${name}: brez izjeme`, false, `${e.message} ${(e.stack.split("\n").find((l) => /test-flow/.test(l)) || "").trim()}`); }

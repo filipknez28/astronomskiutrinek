@@ -59,6 +59,10 @@
   function count(n, forms) {
     return Number(n || 0).toLocaleString("sl-SI") + " " + plural(n, forms);
   }
+  /* »Merkur, Venera in Mars« */
+  function listed(names) {
+    return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} in ${names[names.length - 1]}`;
+  }
   /* Obraz ob komentarju; uradni odgovori imajo vedno sedanjo sliko urednika. */
   function faceOf(c, profile) {
     const own = String(c.avatar || "");
@@ -392,7 +396,7 @@
 
   return {
     SITE, SITE_NAME, ZONE, HERO, OFFICIAL_ID, FACE, DEFAULT_PROFILE, DEFAULT_CATEGORIES, DEFAULT_SETTINGS,
-    esc, fold, plain, wordCount, minutes, plural, count, safeUrl, faceOf,
+    esc, fold, plain, wordCount, minutes, plural, count, listed, safeUrl, faceOf,
     slugify, articlePath, catsOf, withCats, stateOf, isPublic, publishedAt, publishedMs, newestFirst,
     isDay, formatDate, dayOf, ago,
     isData, stamp, pictureUrl, focusOf, focusStyle,

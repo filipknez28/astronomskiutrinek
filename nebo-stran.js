@@ -12,7 +12,6 @@ function initSkyPage() {
   let day = /^20\d\d-\d\d-\d\d$/.test(params.get("dan") || "") && Date.parse(params.get("dan")) ? params.get("dan") : ""; // prazno = nocoj
 
   const hm = N.hm;
-  const join = (list) => (list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " in " + list[list.length - 1]);
   const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const nightOf = (d) => N.night(d ? new Date(d + "T11:00:00Z") : new Date(), place);
 
@@ -40,10 +39,10 @@ function initSkyPage() {
     const seen = list.filter((p) => p.visible && !p.aid);
     if (!seen.length) return "S prostim očesom to noč ne bo viden noben planet.";
     const names = (...parts) => seen.filter((p) => parts.includes(p.part));
-    const find = (ps) => join(ps.map((p) => FIND[p.name] || p.name));
+    const find = (ps) => S.listed(ps.map((p) => FIND[p.name] || p.name));
     const long = names("vso noč", "večino noči"), eve = names("zvečer"), mid = names("sredi noči"), dawn = names("proti jutru");
     const out = [];
-    if (long.length) out.push(`${join(long.map((p) => p.name))} ${long.length === 1 ? "bo" : long.length === 2 ? "bosta" : "bodo"} ${visible(long.map((p) => p.name))} ${long.every((p) => p.part === "vso noč") ? "vso noč" : "večino noči"}.`);
+    if (long.length) out.push(`${S.listed(long.map((p) => p.name))} ${long.length === 1 ? "bo" : long.length === 2 ? "bosta" : "bodo"} ${visible(long.map((p) => p.name))} ${long.every((p) => p.part === "vso noč") ? "vso noč" : "večino noči"}.`);
     const look = [[eve, "zvečer"], [mid, "sredi noči"], [dawn, "proti jutru"]].filter(([ps]) => ps.length);
     if (look.length) out.push(capital(look.map(([ps, when], i) => `${when} ${i ? "pa" : "poišči"} ${find(ps)}`).join(", ")) + ".");
     return out.join(" ");
@@ -117,7 +116,7 @@ function initSkyPage() {
         <ul class="lanes">${lanes.join("")}</ul>
       </div>`;
     const out = list.filter((p) => !p.visible).map((p) => p.name);
-    $("skyOut").textContent = out.length ? `To noč ne ${out.length === 1 ? "bo" : out.length === 2 ? "bosta" : "bodo"} ${visible(out)}: ${join(out)}. Preblizu Sonca ${out.length === 1 ? "je" : out.length === 2 ? "sta" : "so"} ali prenizko nad obzorjem.` : "";
+    $("skyOut").textContent = out.length ? `To noč ne ${out.length === 1 ? "bo" : out.length === 2 ? "bosta" : "bodo"} ${visible(out)}: ${S.listed(out)}. Preblizu Sonca ${out.length === 1 ? "je" : out.length === 2 ? "sta" : "so"} ali prenizko nad obzorjem.` : "";
   }
 
   function draw() {
