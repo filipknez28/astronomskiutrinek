@@ -291,7 +291,7 @@ function initTermsGate() {
       <div class="terms-gate-card">
         <p class="section-kicker">Še en korak</p>
         <h2 id="termsGateTitle">Potrdi pogoje uporabe</h2>
-        <p>Ustvaril si račun z Googlom. Za nadaljevanje potrdi, da si prebral <a href="/pogoji" target="_blank" rel="noopener">pogoje uporabe</a> in <a href="/zasebnost" target="_blank" rel="noopener">politiko zasebnosti</a> ter da se z njimi strinjaš.</p>
+        <p>Račun z Googlom je ustvarjen. Za nadaljevanje potrdi, da poznaš <a href="/pogoji" target="_blank" rel="noopener">pogoje uporabe</a> in <a href="/zasebnost" target="_blank" rel="noopener">politiko zasebnosti</a> ter da se z njimi strinjaš.</p>
         <p class="terms-gate-warn">Če se ne strinjaš, bomo račun izbrisali.</p>
         <p class="error hidden" id="termsGateError" role="alert"></p>
         <div class="terms-gate-actions">
@@ -481,7 +481,7 @@ function renderSky() {
   box.innerHTML = `
     <a class="sky-link" href="/nebo">
       <span class="sky-title">${S.moonSvg(sky.moon.p, 20)}Nebo nocoj</span>
-      ${item("Luna", `${sky.moon.name}, ${sky.moon.lit} %`)}
+      ${item("Luna", `${sky.moon.name}, ${sky.moon.lit}\u00a0%`)}
       ${item("Prava tema", sky.dark && `${sky.dark}–${sky.dawn}`)}
       ${item("Planeti", planets, " is-wide")}
       ${sky.next ? item(sky.next.title, S.formatDate(sky.next.date, { year: undefined })) : ""}

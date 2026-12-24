@@ -57,7 +57,7 @@
     return forms[m === 1 ? 0 : m === 2 ? 1 : m === 3 || m === 4 ? 2 : 3];
   }
   function count(n, forms) {
-    return Number(n || 0).toLocaleString("sl-SI") + " " + plural(n, forms);
+    return Number(n || 0).toLocaleString("sl-SI") + "\u00a0" + plural(n, forms); // nedeljivi presledek: številka ne ostane sama na koncu vrstice
   }
   /* »Merkur, Venera in Mars« */
   function listed(names) {

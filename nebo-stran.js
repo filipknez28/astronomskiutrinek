@@ -30,7 +30,7 @@ function initSkyPage() {
     if (m.lit < 8 || (free.length === 1 && +free[0][0] === +a && +free[0][1] === +b)) return `Prava tema bo od ${hm(a)} do ${hm(b)} in Luna je ne bo motila.`;
     if (free.length) return `Najtemnejše nebo bo ${free.map(([x, y]) => `od ${hm(x)} do ${hm(y)}`).join(" in ")}, ko Lune ne bo na nebu.`;
     return m.lit > 55 ? "Vso noč bo sijala svetla Luna, zato bodo vidne le svetlejše zvezde in planeti."
-      : `Luna bo na nebu vso noč, a osvetljena le ${m.lit} %.`;
+      : `Luna bo na nebu vso noč, a osvetljena le ${m.lit}\u00a0%.`;
   }
   const FIND = { Venera: "Venero" };
   /* viden Mars, vidna Venera, vidna dva, vidni trije */
@@ -102,7 +102,7 @@ function initSkyPage() {
         <div class="lane-track" aria-hidden="true">${from ? `<span class="lane-bar" style="left:${pct(from)};width:${(at(to) - at(from)).toFixed(2)}%"></span>` : ""}
           ${best ? `<span class="lane-best" style="left:clamp(calc(${pct(from)} + 7px),${pct(best)},calc(${pct(to)} - 7px))"></span>` : ""}</div>
       </li>`);
-    lane("Luna", "#efe9da", `${m.name}, osvetljena ${m.lit} %. ${moonWords(m, n)}`, m.from, m.to);
+    lane("Luna", "#efe9da", `${m.name}, osvetljena ${m.lit}\u00a0%. ${moonWords(m, n)}`, m.from, m.to);
     list.filter((p) => p.visible).forEach((p) =>
       lane(p.name + (p.aid ? ` (${p.aid})` : ""), p.tone, N.planetText(p), p.from, p.to, p.best));
     $("skyNight").innerHTML = `
@@ -127,7 +127,7 @@ function initSkyPage() {
     $("skyDate").textContent = `Noč ${label} ${S.dayOf(n.set).slice(0, 4)}, ${place.name}`;
     $("skyLead").textContent = skyWords(n, m) + " " + planetWords(list);
     $("skyMoon").innerHTML = bigMoon(m.p);
-    $("skyMoonText").innerHTML = `<strong>${escapeHtml(m.name)}</strong> osvetljena ${m.lit} %`;
+    $("skyMoonText").innerHTML = `<strong>${escapeHtml(m.name)}</strong> osvetljena ${m.lit}\u00a0%`;
     drawNight(n, m, list, tonight);
     $("skyToday").disabled = tonight;
     const q = new URLSearchParams();

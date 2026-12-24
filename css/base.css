@@ -123,5 +123,6 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  /* none, ne 0,01 ms: skrajšane neskončne animacije utripajo, meritve (app.js: fitHeader) pa ujamejo staro velikost */
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }

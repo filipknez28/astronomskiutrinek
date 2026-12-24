@@ -59,7 +59,7 @@
     [/network|timeout|internal/, "Ni povezave. Poskusi znova."],
     [/user-disabled/, "Ta račun je onemogočen."],
     [/token-expired|invalid-user-token/, "Prijava je potekla. Odjavi se in znova prijavi."],
-    [/user-mismatch/, "Izbral si drug Googlov račun. Izberi tistega, s katerim si prijavljen."],
+    [/user-mismatch/, "To je drug Googlov račun. Izberi tistega, ki ga uporabljaš na tej strani."],
     [/requires-recent-login/, "Zaradi varnosti se odjavi, znova prijavi in poskusi še enkrat."],
     [/invalid-credential|invalid-login|wrong-password|user-not-found/, "Napačen e-naslov ali geslo."]
   ];
@@ -171,7 +171,7 @@
   /* ---------- Profil ---------- */
   async function change(fields) {
     const sess = current();
-    if (!sess) throw new Error("Nisi prijavljen.");
+    if (!sess) throw new Error("Najprej se prijavi.");
     const next = { ...sess, ...fields };
     try { await global.FB.saveUser(cloudFields(next)); }
     catch (e) { throw new Error("Sprememba ni bila shranjena. Preveri povezavo ali se znova prijavi."); }
@@ -203,7 +203,7 @@
   }
   async function exportData() {
     const u = current();
-    if (!u) throw new Error("Nisi prijavljen.");
+    if (!u) throw new Error("Najprej se prijavi.");
     let mine;
     try { mine = await myComments(u.id); } catch (e) { throw new Error("Povezava z bazo ni uspela. Poskusi znova."); }
     return {
@@ -235,7 +235,7 @@
   }
   async function deleteAccount(password) {
     const u = current();
-    if (!u) throw new Error("Nisi prijavljen.");
+    if (!u) throw new Error("Najprej se prijavi.");
     return during(async () => {
       const g = await firebaseUser();
       await confirmIdentity(g, password);

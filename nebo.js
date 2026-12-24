@@ -164,7 +164,7 @@
       const sky = lit < 25 ? "Luna ne bo motila." : lit < 60 ? "Luna bo nekoliko motila." : "Motila bo svetla Luna.";
       out.push({
         kind: "roj", date: t.date, title: s.name, when: nightLabel(t.date),
-        text: `Vrhunec ${nightLabel(t.date)}, v temi do ${s.rate} utrinkov na uro. ${s.tip} ${sky}`
+        text: `Vrhunec ${nightLabel(t.date)}, v temi do ${s.rate}\u00a0utrinkov na uro. ${s.tip} ${sky}`
       });
     });
     return out;
@@ -190,7 +190,7 @@
       out.push({
         kind: "mrk", date: e.peak.time.date, title: e.kind === "partial" || low ? "Delni Sončev mrk" : "Sončev mrk",
         text: `Od ${hm(e.partial_begin.time.date)} do ${hm(e.partial_end.time.date)}` +
-          (low ? ", Sonce medtem zaide ali vzide. " : `, ob ${hm(e.peak.time.date)} bo zakritega ${pct} % Sonca. `) +
+          (low ? ", Sonce medtem zaide ali vzide. " : `, ob ${hm(e.peak.time.date)} bo zakritega ${pct}\u00a0% Sonca. `) +
           "Glej samo skozi očala za opazovanje mrka."
       });
     }

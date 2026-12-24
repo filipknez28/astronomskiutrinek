@@ -203,6 +203,8 @@ const tests = {
     const css = fs.readdirSync(path.join(ROOT, "css")).map((f) => read("css/" + f)).join("\n");
     const parts = [...css.matchAll(/url\("\.\.\/([^"]+)"\)/g)].map((m) => m[1]);
     check("datoteke iz slogov obstajajo", parts.length >= 3 && parts.every((f) => fs.existsSync(path.join(ROOT, f))), parts);
+    // Skrajšan prehod (0,01 ms) bi glavi ob menjavi oblike še vedno izmeril staro širino (app.js: fitHeader).
+    check("zmanjšano gibanje prehode izklopi, ne skrajša", /prefers-reduced-motion: reduce\)[^@]*transition: none !important; animation: none !important/.test(css));
     const mail = new Function("window", read("firebase-config.js") + "; return window.EDITOR_EMAILS;")({});
     check("urednika določata isti nastavitvi na strani in v pravilih", mail.every((m) => read("database.rules.json").includes(m)), mail);
     const rules = JSON.parse(read("database.rules.json")).rules;
@@ -216,7 +218,7 @@ const tests = {
     check("osnutek, koš in prihodnost niso javni", !shown("draft") && !shown("trash") && !shown("scheduled", 60000) && !shown("scheduled"));
     check("povezava brez šumnikov in ločil", S.articlePath({ id: "a1", title: "Žarek č, š & »đ«: 2026!" }) === "/novica/a1/zarek-c-s-d-2026", S.articlePath({ id: "a1", title: "Žarek č, š & »đ«: 2026!" }));
     const forms = ["komentar", "komentarja", "komentarji", "komentarjev"];
-    check("slovenska množina", [1, 2, 3, 5, 101, 102, 0].map((n) => S.count(n, forms)).join("|") === "1 komentar|2 komentarja|3 komentarji|5 komentarjev|101 komentar|102 komentarja|0 komentarjev");
+    check("slovenska množina, številka in beseda ostaneta skupaj", [1, 2, 3, 5, 101, 102, 0].map((n) => S.count(n, forms)).join("|") === "1 komentar|2 komentarja|3 komentarji|5 komentarjev|101 komentar|102 komentarja|0 komentarjev".replace(/ /g, "\u00a0"));
     const dirty = S.contentHtml('<p onclick="x()">Da</p><script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">klik</a><iframe src="https://zlo.si"></iframe>', "a1");
     check("besedilo članka brez skript in dogodkov", dirty.includes("Da") && !/script|onclick|onerror|iframe/i.test(dirty), dirty);
     const pub = S.publicSite({ profile: { name: "A", email: "skrit@x.si" }, articles: [{ id: "d", title: "D", status: "draft" }, { id: "p", title: "P", status: "published", date: "2026-01-01", content: "x" }] });
@@ -376,7 +378,10 @@ const tests = {
     check("bralka nima vhoda v uredništvo", !m.seen("#editorEntry"));
     await m.open(ARTICLE); await until(() => m.seen("#commentForm"));
     check("komentar je javen: opozorilo ob obrazcu", /javen/.test(m.text("#composerNote")), m.text("#composerNote"));
-    const send = async (text) => { m.fill("#commentText", text); m.click('#commentForm [type="submit"]'); await wait(20); };
+    const send = async (text) => { // prejšnji komentar mora biti poslan, sicer je gumb še zaklenjen
+      await until(() => !m.$('#commentForm [type="submit"]').disabled);
+      m.fill("#commentText", text); m.click('#commentForm [type="submit"]'); await wait(20);
+    };
     await send("Prvi <b>komentar</b> $& test");
     let mine = await until(async () => (await all("comments/" + ART)).find((c) => c.userId === "demo-maja"));
     await until(() => m.$(`#k-${mine.id} [data-act="edit"]`));
@@ -601,8 +606,8 @@ const tests = {
     const m = await new Browser({ google: "bralka" }).open("/prijava"); m.click("#googleBtn");
     check("ob prijavi dobi vhod v uredništvo", await until(() => m.seen("#editorEntry")));
     await m.open("/admin"); await until(() => m.seen("#app") && !m.seen("#boot"));
-    await route(m, "uporabniki"); await until(() => m.$$("#peopleList .user-card").length > 2);
-    m.click(m.$$("#peopleList .user-card").find((x) => /Aleš/.test(x.textContent))); await until(() => m.$("#personDialog").open);
+    await route(m, "uporabniki"); const ales = await until(() => m.$$("#peopleList .user-card").find((x) => /Aleš/.test(x.textContent)));
+    m.click(ales); await until(() => m.$("#personDialog").open);
     check("vlog in blokad ne ureja, bralcev ne briše", /ureja lastnik strani/.test(m.text("#personBody")) && !m.$('#personBody [data-do="role"], #personBody [data-do^="ban"], #personBody [data-do="remove"]'), m.text("#personBody"));
     m.$("#personDialog").close(); await route(m, "uredi/demo-007"); await until(() => m.$("#fTitle").value);
     m.fill("#fSummary", "Popravil pomočnik.").click("#publishBtn");
@@ -626,10 +631,9 @@ const tests = {
     const rep = await until(async () => (await Promise.all(Object.keys(await get("comments")).map((k) => all("comments/" + k)))).flat().find((c) => c.text === "Hvala za vprašanje!"));
     check("uradni odgovor iz uredništva", rep && rep.official && rep.userId === S.OFFICIAL_ID && !!rep.parentId && await until(() => p.$$("#talkList .thread").length === open - 1), rep);
 
-    await route(p, "uporabniki"); await until(() => p.$$("#peopleList li").length >= 3);
-    const rok = () => p.$$("#peopleList .user-card").find((x) => /Rok/.test(x.textContent));
-    p.click(rok()); await until(() => p.$("#personDialog").open);
-    check("profil bralca", /rok@example\.com/.test(p.text("#personBody")));
+    await route(p, "uporabniki"); const rok = () => p.$$("#peopleList .user-card").find((x) => /Rok/.test(x.textContent));
+    p.click(await until(rok)); await until(() => p.$("#personDialog").open);
+    check("profil bralca", await until(() => /rok@example\.com/.test(p.text("#personBody"))), p.text("#personBody"));
     p.click('#personBody input[value="moderator"]'); check("vloga moderator", await until(async () => (await get("roles/demo-rok/role")) === "moderator"));
     p.click('#personBody [data-do="ban7"]'); await until(async () => (await get("roles/demo-rok/bannedUntil")) > Date.now() + 6 * DAY);
     check("blokada za sedem dni", (await get("roles/demo-rok/bannedUntil")) > Date.now() + 6 * DAY && await until(() => /Blokiran do/.test(p.text("#personBody"))));

@@ -44,7 +44,9 @@ v petih letih ustavi stran, na katero nihče ne pazi:
 | **Prijava v uredništvo** | Vsaj vsakih nekaj mesecev. Google lahko odjemalca za prijavo, ki ga pol leta nihče ne uporabi, izbriše (prej pošlje obvestilo). | `/admin` |
 | **Varnostna kopija** | Vsake tri mesece; uredništvo te spomni samo. | Nastavitve → Varnostna kopija |
 | **E-pošta Googla in Vercela** | Ko pride. Obvestila o ukinitvah pošljejo na naslov, s katerim si odprl račun. | |
-| **Node** na Vercelu | Ko Vercel sporoči, da različico ukinja: **Deployments →** zadnja objava **→ Redeploy**. Stran dela z Node 22 ali novejšim. | Vercel |
+
+Obvestilo Vercela o ukinitvi stare različice Node lahko počaka: objavljena stran dela
+naprej, vsaka nova objava pa sama vzame najnovejšo (stran potrebuje Node 22 ali novejši).
 
 Brezplačni paketi so za takšno stran dovolj. Vercelov (Hobby) je namenjen nekomercialnim
 stranem: če dodaš oglase, potrebuješ plačljivega. Firebase (Spark) dovoli 1 GB podatkov in

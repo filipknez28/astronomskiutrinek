@@ -411,7 +411,6 @@
 .about-profile p { color: var(--muted); overflow-wrap: anywhere; }
 .about-profile img, .auth-card .profile-avatar { width: 80px; height: 80px; }
 .about-profile .me-initial { width: 80px; height: 80px; font-size: 2rem; }
-.about-profile h2 { font-size: 1.5rem; margin-bottom: 4px; }
 .about-profile h1 { font-size: 1.8rem; margin-bottom: 4px; }
 .profile-name-edit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
 .profile-name-edit label { grid-column: 1 / -1; font-size: 0.84rem; color: var(--muted); }
@@ -640,7 +639,6 @@
 @media (max-width: 520px) {
   .consent { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .consent.is-open { animation: none; } }
 
 /* Stran o zasebnosti */
 .legal-page { padding: 64px 0 96px; }
@@ -713,8 +711,9 @@
 .terms-gate-card h2 { font-size: clamp(1.5rem, 4vw, 1.9rem); margin: 6px 0 14px; }
 .terms-gate-card p { color: var(--ink-2); line-height: 1.6; }
 .terms-gate-card p + p { margin-top: 10px; }
+.terms-gate-card .section-kicker { color: var(--accent); }
 .terms-gate-card a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.terms-gate-warn { color: var(--faint); font-size: 0.9rem; }
+.terms-gate-warn { font-size: 0.9rem; }
 .terms-gate-actions { display: grid; gap: 10px; margin-top: 22px; }
 .terms-gate-open { overflow: hidden; }
 .auth-forgot {
