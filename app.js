@@ -179,9 +179,10 @@ const HEADER_MODES = ["is-wide", "is-stacked", "is-compact"];
 function fitHeader() {
   const header = document.querySelector(".site-header");
   const chips = $("chips");
-  if (!header || !chips || header.classList.contains("nav-open")) return;
+  if (!header || !chips) return;
+  const open = header.classList.contains("nav-open"); // odprt meni se ob vrtenju telefona ne zapre
   const w = window.innerWidth || document.documentElement.clientWidth || 1440;
-  const tries = w <= 860 ? ["is-compact"] : w <= 1180 ? ["is-stacked", "is-compact"] : HEADER_MODES;
+  const tries = open || w <= 860 ? ["is-compact"] : w <= 1180 ? ["is-stacked", "is-compact"] : HEADER_MODES;
   header.classList.remove("is-tight");
   for (const mode of tries) {
     HEADER_MODES.forEach((m) => header.classList.toggle(m, m === mode));
@@ -189,7 +190,10 @@ function fitHeader() {
   }
   const brand = header.querySelector(".brand");
   header.classList.toggle("is-tight", brand.scrollWidth > brand.clientWidth + 1);
+  if (open) placeMenu(header);
 }
+// Meni se začne tik pod glavo (nad njo je lahko še obvestilo).
+const placeMenu = (header) => header.style.setProperty("--hdr-bottom", Math.round(header.getBoundingClientRect().bottom) + "px");
 let fitHeaderQueued = false;
 function queueFitHeader() {
   if (fitHeaderQueued) return;
@@ -206,7 +210,7 @@ function initMobileNav() {
   if (!header || !btn || !nav) return;
   const isOpen = () => header.classList.contains("nav-open");
   const setOpen = (open, restoreFocus) => {
-    if (open) header.style.setProperty("--hdr-bottom", Math.round(header.getBoundingClientRect().bottom) + "px");
+    if (open) placeMenu(header);
     header.classList.toggle("nav-open", open);
     document.body.classList.toggle("nav-lock", open);
     btn.setAttribute("aria-expanded", String(open));
