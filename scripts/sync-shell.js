@@ -9,11 +9,13 @@ const ROOT = path.join(__dirname, "..");
 const PAGES = {
   "index.html": "home",
   "novice.html": "news",
-  "clanek.html": "news",
+  "clanek.html": null,
+  "nebo.html": "sky",
   "o-strani.html": "about",
   "prijava.html": null,
   "zasebnost.html": null,
-  "pogoji.html": null
+  "pogoji.html": null,
+  "404.html": null
 };
 const read = (f) => fs.readFileSync(f, "utf8").replace(/\s+$/, "") + "\n";
 const SHELL = {

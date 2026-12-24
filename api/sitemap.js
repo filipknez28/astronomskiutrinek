@@ -5,6 +5,7 @@ const seo = require("../lib/seo");
 const STATIC_PAGES = [
   { path: "/", changefreq: "daily", priority: "1.0" },
   { path: "/novice", changefreq: "daily", priority: "0.9" },
+  { path: "/nebo", changefreq: "daily", priority: "0.8" },
   { path: "/o-strani", changefreq: "monthly", priority: "0.5" },
   { path: "/zasebnost", changefreq: "yearly", priority: "0.2" },
   { path: "/pogoji", changefreq: "yearly", priority: "0.2" }
@@ -34,7 +35,7 @@ ${rows.join("\n")}
 }
 
 function newsset(articles, now) {
-  const recent = articles.filter((a) => now - seo.sortTime(a) <= 48 * 3600 * 1000);
+  const recent = articles.filter((a) => now - seo.publishedMs(a) <= 48 * 3600 * 1000);
   const rows = recent.map((a) => `  <url>
     <loc>${seo.esc(seo.SITE + seo.articlePath(a))}</loc>
     <news:news>
@@ -55,18 +56,13 @@ ${rows.join("\n")}
 
 module.exports = async function handler(req, res) {
   const now = Date.now();
-  let articles = [];
-  try {
-    articles = (await seo.loadArticles())
-      .filter((a) => seo.isPublic(a, now))
-      .sort((a, b) => seo.sortTime(b) - seo.sortTime(a));
-  } catch (e) {
-    articles = []; // baza ne odgovori: vsaj statične strani
-  }
+  let articles = [], cache = "public, s-maxage=900, stale-while-revalidate=86400";
+  try { articles = await seo.loadArticles(now); }
+  catch (e) { cache = "no-store"; } // baza ne odgovori: tokrat le stalne strani
   const news = req.query && req.query.type === "news";
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
-  res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=86400");
-  res.status(200).send(news ? newsset(articles, now) : urlset(articles));
+  res.setHeader("Cache-Control", cache);
+  return res.status(200).send(news ? newsset(articles, now) : urlset(articles));
 };
 
 module.exports.urlset = urlset;

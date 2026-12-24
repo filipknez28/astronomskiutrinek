@@ -25,45 +25,43 @@
   <link rel="icon" href="/assets/brand/favicon-192.png" sizes="192x192" type="image/png" />
   <link rel="icon" href="/assets/brand/favicon-512.png" sizes="512x512" type="image/png" />
   <link rel="apple-touch-icon" href="/assets/brand/favicon-180.png" />
-  <link rel="manifest" href="site.webmanifest" />
+  <link rel="manifest" href="/site.webmanifest" />
   <link rel="alternate" type="application/rss+xml" title="Astronomski Utrinek" href="https://astronomskiutrinek.top/rss.xml" />
-  <link rel="preconnect" href="https://astronomski-utrinek-2026-default-rtdb.europe-west1.firebasedatabase.app" crossorigin />
-  <link rel="preload" href="assets/fonts/Newsreader-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="assets/fonts/Inter-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/fonts.css?v=62b3d1e244" />
-  <link rel="stylesheet" href="css/tokens.css?v=8556ba0df8" />
-  <link rel="stylesheet" href="css/base.css?v=167c7491f4" />
-  <link rel="stylesheet" href="css/site.css?v=7f4aaaecd5" />
+  <link rel="preload" href="/assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/fonts.css?v=8dbde8bd15" />
+  <link rel="stylesheet" href="/css/tokens.css?v=8556ba0df8" />
+  <link rel="stylesheet" href="/css/base.css?v=ac13b47db3" />
+  <link rel="stylesheet" href="/css/site.css?v=d8fd430c68" />
 </head>
 <body data-page="privacy">
 <!-- shell:header -->
+<a class="skip-link" href="#glavno">Preskoči na vsebino</a>
 <header class="site-header">
   <div class="container masthead">
-    <a class="brand" href="index.html" aria-label="Astronomski utrinek, domov">
-      <img class="brand-logo" src="assets/brand/mark.svg" alt="" width="58" height="38" />
+    <a class="brand" href="/" aria-label="Astronomski utrinek, domov">
+      <img class="brand-logo" src="/assets/brand/mark.svg" alt="" width="58" height="38" />
       <span class="brand-name">Astronomski utrinek</span>
     </a>
     <nav class="section-nav" id="mainNav" aria-label="Rubrike">
       <p class="nav-heading">Rubrike</p>
       <div class="chips" id="chips">
-        <a class="chip" href="novice.html">Vse novice</a>
-        <a class="chip" href="novice.html?k=Vesolje">Vesolje</a>
-        <a class="chip" href="novice.html?k=Planeti">Planeti</a>
-        <a class="chip" href="novice.html?k=Rakete">Rakete</a>
-        <a class="chip" href="novice.html?k=Opazovanje">Opazovanje</a>
-        <a class="chip" href="novice.html?k=Raziskave">Raziskave</a>
+        <a class="chip" href="/novice">Vse novice</a>
+        <a class="chip" href="/novice?k=Vesolje">Vesolje</a>
+        <a class="chip" href="/novice?k=Planeti">Planeti</a>
+        <a class="chip" href="/novice?k=Rakete">Rakete</a>
+        <a class="chip" href="/novice?k=Opazovanje">Opazovanje</a>
+        <a class="chip" href="/novice?k=Raziskave">Raziskave</a>
       </div>
       <div class="nav-more">
-        <span class="nav-more-links">
-          <a class="nav-more-link" data-nav="about" href="o-strani.html">O strani</a>
-          <a class="nav-more-link nav-auth-link" id="navAuthLink" href="prijava.html">Prijava</a>
-        </span>
-        <span class="moon" data-moon></span>
+        <a class="nav-more-link" data-nav="sky" data-nebo href="/nebo">Nebo nocoj</a>
+        <a class="nav-more-link" data-nav="about" href="/o-strani">O strani</a>
+        <a class="nav-more-link nav-auth-link" id="navAuthLink" href="/prijava">Prijava</a>
       </div>
     </nav>
     <div class="header-actions">
-      <span class="moon" id="topbarMoon"></span>
-      <a class="header-link" data-nav="about" href="o-strani.html">O strani</a>
+      <a class="moon" id="topbarMoon" data-nav="sky" href="/nebo"></a>
+      <a class="header-link" data-nav="about" href="/o-strani">O strani</a>
       <span class="auth-slot" id="authSlot"></span>
       <button class="nav-toggle" type="button" aria-controls="mainNav" aria-expanded="false" aria-label="Odpri meni">
         <span class="nav-toggle-bars" aria-hidden="true"></span>
@@ -74,12 +72,12 @@
 <script>(function(){var h=document.querySelector(".site-header"),w=window.innerWidth;if(h)h.classList.add(w<=860?"is-compact":w<=1180?"is-stacked":"is-wide");})();</script>
 <!-- /shell:header -->
 
-  <main id="zasebnost" class="legal-page">
+  <main id="glavno" class="legal-page">
     <div class="container">
       <header class="legal-head">
         <h1>Zasebnost in piškotki</h1>
         <p class="legal-lead">Kaj o vas izvemo, ko berete, komentirate ali ustvarite račun, zakaj to potrebujemo in kako podatke izbrišete.</p>
-        <p class="legal-date">Velja od <time datetime="2026-12-10">10. decembra 2026</time></p>
+        <p class="legal-date">Velja od <time datetime="2026-12-24">24. decembra 2026</time></p>
       </header>
 
       <section class="legal-brief" aria-labelledby="na-kratko">
@@ -125,6 +123,8 @@
             <p>Ko odprete stran, vaš brskalnik pošlje gostitelju Vercel tehnične podatke, ki jih pošlje vsaki spletni strani: naslov IP, vrsto brskalnika in naprave, zahtevani naslov in čas. Gostitelj jih za kratek čas hrani v strežniških dnevnikih, da stran deluje in da lahko odkrijemo zlorabe. Pravna podlaga je zakoniti interes (člen 6(1)(f) GDPR).</p>
             <p>Ko odprete članek, za ena povečamo anonimni števec ogledov tega članka in dneva. Kdo je bral, ne shranimo. Da istega ogleda ne štejemo dvakrat, si zavihek do zaprtja zapomni, da je bil članek že odprt.</p>
             <p>Nekatere slike v člankih se naložijo neposredno s strani vira (na primer NASA ali ESA). Tak strežnik vidi vaš naslov IP, kot pri vsaki zahtevi v spletu. Pisave in ostale datoteke strani so na našem strežniku.</p>
+            <p>Posnetki z YouTuba se ne naložijo sami. Šele ko kliknete gumb za predvajanje, se vaš brskalnik poveže z YouTubom, ki pri tem vidi vaš naslov IP in lahko v brskalnik shrani svoje podatke. Zanje velja <a href="https://policies.google.com/privacy?hl=sl" rel="noopener">Googlova politika zasebnosti</a>.</p>
+            <p>Nebo za izbrani kraj in noč izračuna vaš brskalnik. Kraj, ki ga izberete na strani <a href="/nebo">Nebo nocoj</a>, ostane v njem in se ne pošlje nikamor.</p>
 
             <h3>Statistika obiska, samo z vašo privolitvijo</h3>
             <p>Če v pasici izberete <em>Dovoli statistiko</em>, se naloži Google Analytics 4. V piškotek shrani naključni identifikator in beleži, katere strani ste odprli, od kod ste prišli, vrsto naprave in brskalnika ter približno lokacijo (država, mesto). Celotnega naslova IP Google Analytics ne shrani, signali za oglaševanje in Google Signals so izklopljeni. Pravna podlaga je vaša privolitev (člen 6(1)(a) GDPR), ki jo lahko kadar koli prekličete v <button type="button" class="legal-inline-btn" data-consent-open>nastavitvah piškotkov</button>.</p>
@@ -137,10 +137,12 @@
               <li>način prijave (lasten profil ali Google) in notranji identifikator računa.</li>
             </ul>
             <p>Geslo lastnega profila hrani storitev Firebase Authentication v zgoščeni obliki, zato ga ne vidimo niti mi. Pri prijavi z Googlom od Googla dobimo ime, e-pošto, profilno sliko in identifikator; vašega gesla za Google ne vidimo.</p>
-            <p>E-poštni naslov vidita samo urednik in skrbniki. Ime in slika sta javno vidna ob vaših komentarjih. Pravna podlaga je izvajanje storitve, ki ste jo zahtevali (člen 6(1)(b) GDPR).</p>
+            <p>Na e-poštni naslov vam Firebase Authentication pošlje povezavo za potrditev naslova in, če jo zahtevate, povezavo za novo geslo. Drugih sporočil ne pošiljamo. Zaradi varnosti ta storitev nekaj tednov hrani tudi naslove IP prijav.</p>
+            <p>E-poštni naslov vidi samo uredništvo. Ime in slika sta javno vidna ob vaših komentarjih. Pravna podlaga je izvajanje storitve, ki ste jo zahtevali (člen 6(1)(b) GDPR).</p>
 
             <h3>Ko komentirate</h3>
-            <p>Shranimo besedilo komentarja, sliko ali povezavo, če jo dodate, čas objave ter vaše ime, sliko in identifikator računa. <strong>Komentarji so javni</strong> in jih lahko prebere vsak obiskovalec. Urednik lahko komentar odstrani ali začasno onemogoči komentiranje, če krši pravila spodobnosti. Pravni podlagi sta izvajanje storitve in zakoniti interes za urejen pogovor.</p>
+            <p>Shranimo besedilo komentarja, sliko ali povezavo, če jo dodate, čas objave ter vaše ime, sliko in identifikator računa. <strong>Komentarji so javni</strong> in jih lahko prebere vsak obiskovalec. Če uredništvo komentarje pregleduje pred objavo, vašega do potrditve vidite samo vi in uredništvo.</p>
+            <p>Uredništvo lahko komentar odstrani ali komentiranje začasno onemogoči, če krši <a href="/pogoji#komentarji">pravila</a>. Ob identifikatorju računa takrat zapišemo, do kdaj omejitev velja. Ko prijavite neprimeren komentar, shranimo identifikator vašega računa in čas prijave, ki ju vidi samo uredništvo. Pravni podlagi sta izvajanje storitve in zakoniti interes za urejen pogovor.</p>
 
             <h3>Ko nam pišete</h3>
             <p>Če pišete na e-poštni naslov uredništva, sporočilo hranimo, dokler je potrebno za odgovor in morebitno nadaljnjo komunikacijo.</p>
@@ -171,7 +173,8 @@
             <h2>Koliko časa jih hranimo</h2>
             <ul>
               <li><strong>Račun</strong>: dokler ga ne izbrišete ali nas za to ne prosite.</li>
-              <li><strong>Komentarji</strong>: dokler jih ne izbrišete vi ali urednik. Z izbrisom računa se izbrišejo tudi vsi vaši komentarji.</li>
+              <li><strong>Komentarji</strong>: dokler jih ne izbrišete vi ali uredništvo. Z izbrisom računa se izbrišejo tudi vsi vaši komentarji.</li>
+              <li><strong>Prijave neprimernih komentarjev</strong>: dokler jih uredništvo ne reši.</li>
               <li><strong>Števci ogledov</strong>: brez časovne omejitve, saj ne vsebujejo osebnih podatkov.</li>
               <li><strong>Google Analytics</strong>: največ 14 mesecev, nato jih Google samodejno izbriše.</li>
               <li><strong>Strežniški dnevniki</strong>: kratek čas, kot ga določa gostitelj.</li>
@@ -181,7 +184,7 @@
 
           <section id="piskotki">
             <h2>Piškotki in shramba v brskalniku</h2>
-            <p>Za statistiko uporabljamo piškotke, za vse ostalo pa lokalno shrambo brskalnika (localStorage in sessionStorage), ki se na strežnik ne pošilja. Nujne shrambe ne morete izklopiti, ker brez nje prijava in hitro nalaganje ne delujeta. Za statistiko vprašamo za privolitev.</p>
+            <p>Za statistiko uporabljamo piškotke, za vse ostalo pa lokalno shrambo brskalnika (localStorage, sessionStorage in IndexedDB), ki se na strežnik ne pošilja. Nujne shrambe ne morete izklopiti, ker brez nje prijava in hitro nalaganje ne delujeta. Za statistiko vprašamo za privolitev.</p>
 
             <h3>Nujno</h3>
             <div class="legal-table-wrap">
@@ -191,11 +194,13 @@
                 </thead>
                 <tbody>
                   <tr><td><code>astronomski-utrinek-user</code></td><td>Ohrani vašo prijavo</td><td>Do odjave</td></tr>
-                  <tr><td><code>astronomski-utrinek-users-v1</code></td><td>Profili, s katerimi ste se prijavili v tem brskalniku</td><td>Do izbrisa računa</td></tr>
-                  <tr><td><code>au-consent-v1</code></td><td>Vaša izbira glede piškotkov</td><td>12 mesecev</td></tr>
-                  <tr><td><code>astronomski-utrinek-*-v1</code></td><td>Kopija člankov, rubrik in komentarjev za hitrejše nalaganje</td><td>Dokler je ne počistite</td></tr>
-                  <tr><td><code>au-viewed-…</code></td><td>Isti ogled članka šteje le enkrat</td><td>Do zaprtja zavihka</td></tr>
                   <tr><td><code>firebaseLocalStorageDb</code></td><td>Firebase Authentication: ohrani prijavo</td><td>Do odjave</td></tr>
+                  <tr><td><code>au-consent-v1</code></td><td>Vaša izbira glede piškotkov</td><td>12 mesecev</td></tr>
+                  <tr><td><code>astronomski-utrinek-stran-v2</code>, <code>astronomski-utrinek-lead-v2</code></td><td>Kopija naslovov člankov in rubrik za hitrejše nalaganje</td><td>Dokler je ne počistite</td></tr>
+                  <tr><td><code>au-viewed-…</code></td><td>Isti ogled članka šteje le enkrat</td><td>Do zaprtja zavihka</td></tr>
+                  <tr><td><code>au-cakajo</code></td><td>Vaši komentarji, ki čakajo na potrditev uredništva</td><td>Največ 30 dni</td></tr>
+                  <tr><td><code>au-kraj</code></td><td>Kraj, ki ste ga izbrali na strani Nebo nocoj</td><td>Dokler je ne počistite</td></tr>
+                  <tr><td><code>au-obvestilo</code></td><td>Obvestilo, ki ste ga zaprli, se ne pokaže znova</td><td>Dokler je ne počistite</td></tr>
                 </tbody>
               </table>
             </div>
@@ -226,7 +231,7 @@
               <li><strong>do omejitve obdelave</strong> in <strong>ugovora</strong> obdelavi na podlagi zakonitega interesa;</li>
               <li><strong>do preklica privolitve</strong> za statistiko, kadar koli in brez posledic.</li>
             </ul>
-            <p class="legal-actions"><a class="btn btn-small" href="prijava.html#tvoji-podatki">Odpri moj profil</a></p>
+            <p class="legal-actions"><a class="btn btn-small" href="/prijava#tvoji-podatki">Odpri moj profil</a></p>
             <p>Za vse, česar ne morete urediti sami, pišite na <a href="mailto:filip.knez28@gmail.com">filip.knez28@gmail.com</a>. Odgovorimo najkasneje v enem mesecu. Če menite, da z vašimi podatki ne ravnamo zakonito, lahko vložite pritožbo pri <strong>Informacijskem pooblaščencu RS</strong>, Dunajska cesta 22, 1000 Ljubljana, <a href="mailto:gp.ip@ip-rs.si">gp.ip@ip-rs.si</a>, <a href="https://www.ip-rs.si" rel="noopener">www.ip-rs.si</a>.</p>
           </section>
 
@@ -237,7 +242,7 @@
 
           <section id="varnost">
             <h2>Varnost</h2>
-            <p>Stran deluje samo prek šifrirane povezave HTTPS. Pravila baze dovoljujejo branje e-poštnih naslovov samo uredniku in vam, komentar pa lahko spremeni ali izbriše le njegov avtor ali urednik. Gesel ne hranimo sami, zanje skrbi Firebase Authentication. Če bi prišlo do kršitve varstva podatkov, ki bi lahko ogrozila vaše pravice, vas in Informacijskega pooblaščenca obvestimo v zakonskem roku.</p>
+            <p>Stran deluje samo prek šifrirane povezave HTTPS. Pravila baze dovoljujejo branje e-poštnih naslovov samo uredništvu in vam, komentar pa lahko spremeni ali izbriše le njegov avtor ali uredništvo. Gesel ne hranimo sami, zanje skrbi Firebase Authentication. Če bi prišlo do kršitve varstva podatkov, ki bi lahko ogrozila vaše pravice, vas in Informacijskega pooblaščenca obvestimo v zakonskem roku.</p>
           </section>
 
           <section id="spremembe">
@@ -253,54 +258,57 @@
 <footer class="site-footer">
   <div class="container footer-grid">
     <div class="footer-brand">
-      <a class="brand" href="index.html" aria-label="Astronomski Utrinek — domov">
-        <img class="brand-logo" src="assets/brand/mark.svg" alt="" width="58" height="38" />
+      <a class="brand" href="/" aria-label="Astronomski utrinek, domov">
+        <img class="brand-logo" src="/assets/brand/mark.svg" alt="" width="58" height="38" />
         <span class="brand-name">Astronomski utrinek</span>
       </a>
       <p>Uredniške novice iz vesolja v slovenščini: odkritja, izstrelitve, planeti in nočno nebo.</p>
     </div>
-    <nav class="footer-col" aria-label="Rubrike">
-      <h4>Rubrike</h4>
+    <nav class="footer-col" aria-label="Rubrike v nogi">
+      <h2>Rubrike</h2>
       <ul id="footerCats">
-        <li><a href="novice.html?k=Vesolje">Vesolje</a></li>
-        <li><a href="novice.html?k=Planeti">Planeti</a></li>
-        <li><a href="novice.html?k=Rakete">Rakete</a></li>
-        <li><a href="novice.html?k=Opazovanje">Opazovanje</a></li>
-        <li><a href="novice.html?k=Raziskave">Raziskave</a></li>
+        <li><a href="/novice?k=Vesolje">Vesolje</a></li>
+        <li><a href="/novice?k=Planeti">Planeti</a></li>
+        <li><a href="/novice?k=Rakete">Rakete</a></li>
+        <li><a href="/novice?k=Opazovanje">Opazovanje</a></li>
+        <li><a href="/novice?k=Raziskave">Raziskave</a></li>
       </ul>
     </nav>
     <nav class="footer-col" aria-label="Stran">
-      <h4>Stran</h4>
+      <h2>Stran</h2>
       <ul>
-        <li><a href="index.html">Domov</a></li>
-        <li><a href="novice.html">Vse novice</a></li>
-        <li><a href="o-strani.html">O strani</a></li>
-        <li><a href="prijava.html">Prijava</a></li>
-        <li><a href="pogoji.html">Pogoji uporabe</a></li>
-        <li><a href="zasebnost.html">Zasebnost in piškotki</a></li>
-        <li><button type="button" class="footer-link-btn" data-consent-open>Nastavitve piškotkov</button></li>
+        <li><a href="/novice">Vse novice</a></li>
+        <li data-nebo><a href="/nebo">Nebo nocoj</a></li>
+        <li><a href="/o-strani">O strani</a></li>
+        <li><a href="/prijava">Račun</a></li>
+        <li><a href="/rss.xml">RSS</a></li>
       </ul>
     </nav>
-    <div class="footer-col">
-      <h4>Uredništvo</h4>
-      <p>Urednik: Filip Knez</p>
-      <p><a href="mailto:filip.knez28@gmail.com">filip.knez28@gmail.com</a></p>
+    <div class="footer-col footer-editor">
+      <h2>Uredništvo</h2>
+      <p>Urednik: <span data-editor-name>Filip Knez</span></p>
+      <p><a href="mailto:filip.knez28@gmail.com" data-contact>filip.knez28@gmail.com</a></p>
+      <ul class="footer-social hidden" data-social></ul>
     </div>
   </div>
   <div class="container footer-bottom">
-    <p>© 2026 Astronomski Utrinek. Vse pravice pridržane.</p>
-    <p>Novice iz vesolja, vsak dan.</p>
+    <p>© <span id="footerYear">2026</span> Astronomski Utrinek. Vse pravice pridržane.</p>
+    <ul>
+      <li><a href="/pogoji">Pogoji uporabe</a></li>
+      <li><a href="/zasebnost">Zasebnost</a></li>
+      <li><button type="button" class="footer-link-btn" data-consent-open>Nastavitve piškotkov</button></li>
+    </ul>
   </div>
 </footer>
 <!-- /shell:footer -->
 
-  <script src="firebase-config.js?v=77c298e76a"></script>
-  <script src="consent.js?v=15855d568c"></script>
-  <script src="analytics.js?v=c683b686d6"></script>
-  <script src="firebase.js?v=3508f2fdbb"></script>
-  <script src="editor.js?v=99e327f68f"></script>
-  <script src="auth.js?v=fd1384cc1c"></script>
-  <script src="icons.js?v=e465b404df"></script>
-  <script src="app.js?v=c9d268470a"></script>
+  <script src="/firebase-config.js?v=77c298e76a"></script>
+  <script src="/consent.js?v=3e6b472108"></script>
+  <script src="/analytics.js?v=fed99e7ba7"></script>
+  <script src="/shared.js?v=fc16eb623c"></script>
+  <script src="/firebase.js?v=7edbb7cc7f"></script>
+  <script src="/auth.js?v=dfcbf931c3"></script>
+  <script src="/icons.js?v=db6ff4d585"></script>
+  <script src="/app.js?v=7cb7764a15"></script>
 </body>
 </html>

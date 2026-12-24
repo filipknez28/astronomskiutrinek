@@ -71,8 +71,8 @@
       <h2 class="consent-title" id="consentTitle">Piškotki za statistiko</h2>
       <p class="consent-text">
         Za delovanje strani uporabljamo le nujno shrambo v brskalniku. Z Google Analytics
-        bi radi šteli, katere novice berete, in to samo, če dovolite.
-        <a href="zasebnost.html#piskotki">Podrobnosti</a>
+        bi radi videli, katere novice se berejo, vendar samo, če dovoliš.
+        <a href="/zasebnost#piskotki">Podrobnosti</a>
       </p>
       <p class="consent-state" id="consentState" hidden></p>
       <div class="consent-actions">
@@ -139,7 +139,8 @@
       e.preventDefault();
       open(t);
     });
-    if (!get().decided) show(false);
+    const preview = /[?&]predogled=1/.test(global.location.search); // članek v oknu uredništva
+    if (!get().decided && !preview) show(false);
   }
 
   global.AUConsent = { get, set, open, hide, KEY };

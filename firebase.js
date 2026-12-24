@@ -1,44 +1,23 @@
-/* ===== Firebase Realtime Database — REST odjemalec =====
-   Preprost REST API (brez SDK-ja baze). Zapisi in branje zasebnih vej
-   (statistika, mediji, seznam bralcev) pošljejo ID žeton prijavljenega
-   Google računa, da pravila baze (database.rules.json) prepoznajo urednika.
-
-   Če konfiguracija ni izpolnjena, se stran samodejno obnaša kot prej:
-   članki se shranjujejo samo v brskalnik (localStorage).
-*/
+/* Firebase Realtime Database prek navadnih zahtev (REST), brez knjižnice baze.
+   Branje javnih vej ne potrebuje prijave. Zapisi in zasebne veje pošljejo žeton
+   prijavljenega računa, da pravila baze (database.rules.json) vedo, kdo piše. */
 window.FB = (function () {
   const cfg = window.FIREBASE_CONFIG || {};
   const db = String(cfg.databaseURL || "").replace(/\/+$/, "");
+  const key = encodeURIComponent;
 
   function isConfigured() {
-    if (!db || !db.startsWith("https://")) return false;
-    if (/VAS-PROJEKT|PROJECT_ID|your-project|primer/i.test(db)) return false;
-    return true;
+    return /^(https:\/\/|http:\/\/localhost[:/])/.test(db);
   }
 
-  function buildUrl(path, token) {
-    return db + "/" + path + ".json" + (token ? "?auth=" + encodeURIComponent(token) : "");
-  }
-
-  /* Prijavljen Firebase uporabnik (Google) pošlje ob zapisih svoj ID žeton,
-     da lahko pravila baze ločijo urednika od obiskovalca. */
-  let authReady = null;
-  function waitForAuth(fb) {
-    // Po osvežitvi Firebase Auth sejo obnovi z zamikom — počakaj nanjo (največ 4 s).
-    if (!authReady) {
-      authReady = new Promise((resolve) => {
-        const done = setTimeout(resolve, 4000);
-        try {
-          const off = fb.auth().onAuthStateChanged(() => { clearTimeout(done); off(); resolve(); });
-        } catch (e) { clearTimeout(done); resolve(); }
-      });
-    }
-    return authReady;
-  }
-  /* Firebase Auth SDK se na straneh brez prijave (npr. članek) naloži šele,
-     ko ga prijavljen bralec potrebuje za zapis (komentar). */
-  const SDK = "https://www.gstatic.com/firebasejs/10.13.2/";
+  /* ---------- Prijava ----------
+     Knjižnica za prijavo se na straneh brez obrazca za prijavo naloži šele, ko jo
+     prijavljen bralec potrebuje za zapis. */
+  const SDK = ["https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js",
+    "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"];
   let sdkLoading = null;
+  let authReady = null;
+
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const s = document.createElement("script");
@@ -57,263 +36,206 @@ window.FB = (function () {
     const fb = window.firebase;
     if (fb && fb.auth) return Promise.resolve(initApp(fb));
     if (!sdkLoading) {
-      sdkLoading = loadScript(SDK + "firebase-app-compat.js")
-        .then(() => loadScript(SDK + "firebase-auth-compat.js"))
+      sdkLoading = loadScript(SDK[0]).then(() => loadScript(SDK[1]))
         .then(() => initApp(window.firebase))
         .catch(() => { sdkLoading = null; return null; });
     }
     return sdkLoading;
   }
-
-  async function idToken() {
+  /* Po osvežitvi strani Firebase sejo obnovi z zamikom; počakamo največ 4 sekunde. */
+  function waitForAuth(fb) {
+    if (!authReady) {
+      authReady = new Promise((resolve) => {
+        const done = setTimeout(resolve, 4000);
+        try {
+          const off = fb.auth().onAuthStateChanged(() => { clearTimeout(done); off(); resolve(); });
+        } catch (e) { clearTimeout(done); resolve(); }
+      });
+    }
+    return authReady;
+  }
+  async function idToken(refresh) {
     try {
       let fb = window.firebase;
       if (!fb || !fb.auth) {
-        if (!(window.AUAuth && window.AUAuth.current && window.AUAuth.current())) return "";
+        if (!(window.AUAuth && AUAuth.current && AUAuth.current())) return "";
         fb = await ensureAuthSdk();
       }
       if (!fb || !fb.apps || !fb.apps.length || !fb.auth) return "";
       await waitForAuth(fb);
       const u = fb.auth().currentUser;
-      return u ? await u.getIdToken() : "";
-    } catch (e) {
-      return "";
-    }
+      return u ? await u.getIdToken(!!refresh) : "";
+    } catch (e) { return ""; }
   }
 
-  async function req(path, options = {}) {
+  /* ---------- Zahteve ----------
+     Napaka ima polje »denied«, kadar zapis ali branje zavrnejo pravila baze. */
+  async function send(path, o, refresh) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 10000);
-    const method = options.method || "GET";
-    const token = options.anon || (method === "GET" && !options.auth) ? "" : await idToken();
+    const timer = setTimeout(() => ctrl.abort(), o.timeout);
     try {
-      const res = await fetch(buildUrl(path, token), {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: options.body,
+      const q = new URLSearchParams(o.query || {});
+      const token = o.auth ? await idToken(refresh) : "";
+      if (token) q.set("auth", token);
+      const qs = q.toString();
+      const res = await fetch(db + "/" + path + ".json" + (qs ? "?" + qs : ""), {
+        method: o.method,
+        headers: o.body === undefined ? {} : { "Content-Type": "application/json" },
+        body: o.body === undefined ? undefined : JSON.stringify(o.body),
         signal: ctrl.signal
       });
-      if (!res.ok) throw new Error("Firebase HTTP " + res.status);
+      if (!res.ok) {
+        const err = new Error("Firebase HTTP " + res.status);
+        err.status = res.status;
+        err.denied = res.status === 401 || res.status === 403;
+        throw err;
+      }
       return await res.json();
-    } finally {
-      clearTimeout(timer);
+    } finally { clearTimeout(timer); }
+  }
+  async function req(path, options) {
+    const o = { method: "GET", timeout: 15000, auth: false, ...options };
+    if (o.method !== "GET" && !("timeout" in (options || {}))) o.timeout = 60000;
+    try { return await send(path, o); }
+    catch (e) {
+      // Potekel žeton obnovimo in poskusimo še enkrat; branje ponovimo tudi ob motnji v omrežju.
+      if (e.denied && o.auth) return await send(path, o, true);
+      if (o.method === "GET" && !e.denied) {
+        await new Promise((r) => setTimeout(r, 500));
+        return await send(path, o);
+      }
+      throw e;
     }
   }
+  const read = (path, auth, more) => req(path, { auth: !!auth, ...more });
+  const put = (path, body) => req(path, { method: "PUT", body, auth: true });
+  const remove = (path) => req(path, { method: "DELETE", auth: true });
+  const list = (data) => Object.entries(data || {})
+    .filter(([, v]) => v && typeof v === "object").map(([id, v]) => ({ ...v, id }));
 
-  /* Preberi vse članke iz oblaka: { id: {...}, ... } -> [ {...}, ... ] */
-  async function loadArticles() {
-    const data = await req("articles");
-    if (!data) return [];
-    return Object.entries(data)
-      .filter(([, a]) => a && typeof a === "object")
-      .map(([id, a]) => ({ ...a, id }));
+  /* Več vej hkrati v enem zapisu: uspejo vse ali nobena. { "articles/x": {…}, "site/index/x": null } */
+  function update(paths) {
+    return req("", { method: "PATCH", body: paths, auth: true });
   }
 
-  /* Shrani (ustvari ali posodobi) en članek */
-  async function saveArticle(article) {
-    if (!article || !article.id) throw new Error("Članek nima ID-ja");
-    const key = encodeURIComponent(article.id);
-    await req("articles/" + key, { method: "PUT", body: JSON.stringify(article) });
+  /* ---------- Javna vsebina ---------- */
+  async function loadSite() {
+    const [profile, categories, settings, index] = await Promise.all(
+      ["profile", "categories", "settings", "index"].map((k) => read("site/" + k)));
+    // Dokler kazala še ni (prvi zagon nove različice), beremo članke neposredno.
+    return { profile, categories, settings, index, articles: index ? null : await loadArticles() };
   }
+  async function loadArticles(auth) {
+    return list(await read("articles", auth, { timeout: 60000 }));
+  }
+  /* Osnutka, koša in prihodnje objave baza bralcu ne da: zanj takega članka ni. */
+  async function loadArticle(id, auth) {
+    const a = await read("articles/" + key(id), auth, { timeout: 60000 })
+      .catch((e) => { if (e.denied && !auth) return null; throw e; });
+    return a && typeof a === "object" ? { ...a, id } : null;
+  }
+  /* Samo ključi člankov (vsebine baza ne pošlje). */
+  async function loadArticleIds() {
+    return Object.keys((await read("articles", true, { query: { shallow: "true" } })) || {});
+  }
+  const loadPart = (name) => read("site/" + name);
+  const loadIndex = () => loadPart("index");
+  const loadSearch = async () => (await read("site/search", false, { timeout: 60000 })) || {};
 
-  /* Izbriši članek */
-  async function deleteArticle(id) {
-    const key = encodeURIComponent(id);
-    await req("articles/" + key, { method: "DELETE" });
-  }
+  /* ---------- Komentarji ---------- */
+  const at = (articleId, id) => "comments/" + key(articleId) + (id ? "/" + key(id) : "");
+  const byDate = (a, b) => String(a.date || "").localeCompare(String(b.date || ""));
 
   async function loadComments(articleId) {
-    const data = await req("comments/" + encodeURIComponent(articleId));
-    if (!data) return [];
-    return Object.entries(data)
-      .filter(([, c]) => c && typeof c === "object")
-      .map(([id, c]) => ({ ...c, id }))
-      .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+    return list(await read(at(articleId))).sort(byDate);
   }
-
-  async function saveComment(articleId, comment) {
-    if (!articleId || !comment || !comment.id) throw new Error("Komentar ni veljaven");
-    await req(
-      "comments/" + encodeURIComponent(articleId) + "/" + encodeURIComponent(comment.id),
-      { method: "PUT", body: JSON.stringify(comment) }
-    );
-  }
-
-  async function deleteComment(articleId, commentId) {
-    await req(
-      "comments/" + encodeURIComponent(articleId) + "/" + encodeURIComponent(commentId),
-      { method: "DELETE" }
-    );
-  }
-
-  /* Izbriši vse komentarje danega članka (ko se članek izbriše) */
-  async function deleteArticleComments(articleId) {
-    if (!articleId) return;
-    await req("comments/" + encodeURIComponent(articleId), { method: "DELETE" });
-  }
-
-  /* Vsi komentarji vseh člankov naenkrat (za skrbniški portal) */
   async function loadAllComments() {
-    const data = await req("comments");
-    if (!data || typeof data !== "object") return [];
-    const out = [];
-    Object.entries(data).forEach(([articleId, list]) => {
-      if (!list || typeof list !== "object") return;
-      Object.entries(list).forEach(([id, c]) => {
-        if (c && typeof c === "object") out.push({ ...c, id, articleId });
-      });
-    });
-    return out.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+    const data = await read("comments", false, { timeout: 60000 });
+    return Object.entries(data || {})
+      .flatMap(([articleId, all]) => list(all).map((c) => ({ ...c, articleId }))).sort(byDate);
+  }
+  const saveComment = (articleId, c) => put(at(articleId, c.id), c);
+  const deleteComment = (articleId, id) => remove(at(articleId, id));
+  const deleteArticleComments = (articleId) => remove(at(articleId));
+
+  /* Čakalnica: komentarji, ki jih mora uredništvo pred objavo potrditi. */
+  const queue = (articleId, id) => at(articleId, id).replace(/^comments/, "pending");
+  const savePending = (articleId, c) => put(queue(articleId, c.id), c);
+  const deletePending = (articleId, id) => remove(queue(articleId, id));
+  async function loadPending(articleId) {
+    if (articleId) return list(await read(queue(articleId), true)).sort(byDate);
+    return Object.entries((await read("pending", true)) || {})
+      .flatMap(([id, all]) => list(all).map((c) => ({ ...c, articleId: id }))).sort(byDate);
+  }
+  function approveComment(articleId, c) {
+    const { articleId: _, pending, ...clean } = c;
+    return update({ [at(articleId, c.id)]: clean, [queue(articleId, c.id)]: null });
   }
 
-  /* Vsi registrirani uporabniki (za razdelek Uporabniki) */
-  async function loadUsers() {
-    const data = await req("users", { auth: true });
-    if (!data || typeof data !== "object") return [];
-    return Object.entries(data)
-      .filter(([, u]) => u && typeof u === "object")
-      .map(([id, u]) => ({ ...u, id: u.id || id }));
-  }
+  /* Bralec opozori uredništvo na neprimeren komentar. */
+  const saveReport = (articleId, commentId, userId) =>
+    put("reports/" + key(articleId) + "/" + key(commentId) + "/" + key(userId), { at: Date.now() });
+  const loadReports = async () => (await read("reports", true)) || {};
+  const deleteReports = (articleId, commentId) => remove("reports/" + key(articleId) + "/" + key(commentId));
 
-  /* ===== Vloge (moderator / admin) in začasni bani (po userId) ===== */
-  async function loadRoles() {
-    const data = await req("roles");
-    if (!data) return {};
-    return data;
+  /* ---------- Bralci in vloge ---------- */
+  const loadUsers = async () => list(await read("users", true, { timeout: 60000 }));
+  const loadUser = (id) => read("users/" + key(id), true);
+  function saveUser(user) {
+    const { pass, ...pub } = user; // zgoščeno geslo iz starih lokalnih profilov nikoli ne gre v bazo
+    // PATCH ohrani polja, ki jih klic ne pozna; izbris računa zapis v celoti prepiše.
+    return req("users/" + key(user.id), { method: pub.deleted ? "PUT" : "PATCH", body: pub, auth: true });
   }
-
-  async function saveRole(userId, roleObj) {
-    // Vloge so javno berljive (preverjanje banov) — e-naslova vanje ne pišemo.
-    const { email, ...pub } = roleObj || {};
-    await req("roles/" + encodeURIComponent(userId), {
-      method: "PUT",
-      body: JSON.stringify(pub)
-    });
+  async function deleteUser(id, email) {
+    await remove("users/" + key(id));
+    if (email) await remove("usersByEmail/" + key(String(email).toLowerCase().replace(/\./g, ","))).catch(() => {});
   }
-
-  async function saveUser(user) {
-    if (!user || !user.id) return;
-    const { pass, ...pub } = user; // zgoščeno geslo nikoli ne gre v oblak
-    // PATCH ohrani polja, ki jih posamezen klic ne pozna (npr. termsAcceptedAt); izbris računa prepiše vse (PUT).
-    await req("users/" + encodeURIComponent(user.id), {
-      method: pub.deleted ? "PUT" : "PATCH",
-      body: JSON.stringify(pub)
-    });
+  const loadRoles = async () => (await read("roles")) || {};
+  function saveRole(id, role) {
+    const { email, ...pub } = role || {}; // vloge so javno berljive, zato brez e-naslova
+    return put("roles/" + key(id), pub);
   }
+  const deleteRole = (id) => remove("roles/" + key(id));
 
-  /* Izbriši uporabnika (profil in vpis po e-naslovu) */
-  /* Lasten zapis bralca (pravila: bere ga lahko samo lastnik ali urednik) */
-  async function loadUser(userId) {
-    if (!userId) return null;
-    return await req("users/" + encodeURIComponent(userId), { auth: true });
+  /* ---------- Uredništvo ---------- */
+  const savePart = (name, value) => put("site/" + name, value);
+  /* Zasebna miza uredništva: kazalo osnutkov in koša, opravljeni komentarji, zadnja kopija. */
+  const loadDesk = async () => (await read("desk", true)) || {};
+  const saveDesk = (name, value) => put("desk/" + name, value);
+  const countUsers = async () => Object.keys((await read("users", true, { query: { shallow: "true" } })) || {}).length;
+
+  /* Knjižnica slik: seznam bere le sličice (media/mala), velika slika (media/velika) pride ob izbiri. */
+  async function loadMedia(before, limit) {
+    const query = { orderBy: '"$key"', limitToLast: String(limit + (before ? 1 : 0)) };
+    if (before) query.endAt = JSON.stringify(before);
+    const all = list(await read("media/mala", true, { query, timeout: 60000 }));
+    return all.filter((m) => m.id !== before).sort((a, b) => (a.id < b.id ? 1 : -1));
   }
+  const loadPicture = (id) => read("media/velika/" + key(id), true, { timeout: 60000 });
+  const saveMedia = (id, small, src) => update({ ["media/mala/" + id]: small, ["media/velika/" + id]: src });
+  const deleteMedia = (id) => update({ ["media/mala/" + id]: null, ["media/velika/" + id]: null });
+  /* Slike iz stare knjižnice (media/{id}), dokler jih uredništvo ne preseli. */
+  const loadOldMedia = async () => Object.keys((await read("media", true, { query: { shallow: "true" } })) || {})
+    .filter((k) => k !== "mala" && k !== "velika");
 
-  async function deleteUser(userId, email) {
-    if (!userId) return;
-    await req("users/" + encodeURIComponent(userId), { method: "DELETE" });
-    if (email) {
-      const key = encodeURIComponent(String(email).toLowerCase().replace(/\./g, ","));
-      await req("usersByEmail/" + key, { method: "DELETE" });
-    }
+  /* Ogledi: stats/views/{id} in stats/daily/{dan}, vsakič natanko +1. */
+  function hitView(articleId) {
+    const inc = { ".sv": { increment: 1 } };
+    const day = window.AUShared ? AUShared.dayOf() : new Date().toISOString().slice(0, 10);
+    return Promise.all(["views/" + key(articleId), "daily/" + day]
+      .map((p) => req("stats/" + p, { method: "PUT", body: inc })));
   }
-
-  /* Izbriši vlogo / ban uporabnika */
-  async function deleteRole(userId) {
-    if (!userId) return;
-    await req("roles/" + encodeURIComponent(userId), { method: "DELETE" });
-  }
-
-  async function loadSiteProfile() {
-    const data = await req("site/profile");
-    return data && typeof data === "object" ? data : null;
-  }
-
-  async function saveSiteProfile(profile) {
-    await req("site/profile", { method: "PUT", body: JSON.stringify(profile) });
-  }
-
-  async function loadSiteCategories() {
-    const data = await req("site/categories");
-    if (!data) return null;
-    if (Array.isArray(data.items)) return data;
-    if (Array.isArray(data)) return { items: data, updatedAt: 0 };
-    return null;
-  }
-
-  async function saveSiteCategories(payload) {
-    await req("site/categories", { method: "PUT", body: JSON.stringify(payload) });
-  }
-
-  /* ===== Ogledi: stats/views/{id} in stats/daily/{YYYY-MM-DD} (atomarno povečanje) ===== */
-  function today() {
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  }
-
-  async function hitView(articleId) {
-    if (!articleId) return;
-    const inc = JSON.stringify({ ".sv": { increment: 1 } });
-    await Promise.all([
-      req("stats/views/" + encodeURIComponent(articleId), { method: "PUT", body: inc, anon: true }),
-      req("stats/daily/" + today(), { method: "PUT", body: inc, anon: true })
-    ]);
-  }
-
   async function loadStats() {
-    const data = await req("stats", { auth: true });
-    return {
-      views: (data && data.views) || {},
-      daily: (data && data.daily) || {}
-    };
-  }
-
-  /* ===== Knjižnica medijev (naložene slike) ===== */
-  async function loadMedia() {
-    const data = await req("media", { auth: true });
-    if (!data || typeof data !== "object") return [];
-    return Object.entries(data)
-      .filter(([, m]) => m && typeof m === "object" && m.src)
-      .map(([id, m]) => ({ ...m, id }));
-  }
-
-  async function saveMedia(item) {
-    if (!item || !item.id) return;
-    await req("media/" + encodeURIComponent(item.id), { method: "PUT", body: JSON.stringify(item) });
-  }
-
-  async function deleteMedia(id) {
-    if (!id) return;
-    await req("media/" + encodeURIComponent(id), { method: "DELETE" });
+    const s = (await read("stats", true)) || {};
+    return { views: s.views || {}, daily: s.daily || {} };
   }
 
   return {
-    isConfigured,
-    hitView,
-    loadStats,
-    loadMedia,
-    saveMedia,
-    deleteMedia,
-    loadArticles,
-    saveArticle,
-    deleteArticle,
-    loadComments,
-    loadAllComments,
-    deleteArticleComments,
-    loadUsers,
-    saveComment,
-    deleteComment,
-    loadRoles,
-    saveRole,
-    saveUser,
-    loadUser,
-    deleteUser,
-    ensureAuthSdk,
-    deleteRole,
-    loadSiteProfile,
-    saveSiteProfile,
-    loadSiteCategories,
-    saveSiteCategories,
-    databaseURL: db
+    databaseURL: db, isConfigured, ensureAuthSdk, req, update,
+    token: idToken, loadSite, loadArticles, loadArticle, loadArticleIds, loadPart, savePart, loadIndex, loadSearch,
+    loadComments, loadAllComments, saveComment, deleteComment, deleteArticleComments,
+    savePending, deletePending, loadPending, approveComment, saveReport, loadReports, deleteReports,
+    loadUsers, loadUser, countUsers, saveUser, deleteUser, loadRoles, saveRole, deleteRole,
+    loadDesk, saveDesk, loadMedia, loadPicture, saveMedia, deleteMedia, loadOldMedia, hitView, loadStats
   };
 })();

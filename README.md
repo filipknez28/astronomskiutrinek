@@ -1,173 +1,197 @@
 # Astronomski Utrinek
 
-Slovenske novice o vesolju, planetih, raketah in opazovanju neba. Statična stran
-(HTML, CSS, JS) na Vercelu, podatki v Firebase Realtime Database.
+Slovenske novice o vesolju, planetih, raketah in opazovanju neba:
+[astronomskiutrinek.top](https://astronomskiutrinek.top).
 
-## Javna stran
+Stran je iz navadnega HTML, CSS in JavaScripta, brez ogrodja in brez gradnje. Gosti jo
+Vercel, članki, slike, komentarji in bralci so v Firebase Realtime Database. Vse, kar
+potrebuješ za urejanje, je v uredništvu na `/admin`; kode za to ni treba odpirati.
 
-- **Naslovnica** (`index.html`): glavna zgodba, najnovejše, rubrike, izbor urednika,
-  iskanje in filter po rubrikah. Članek lahko spada v več rubrik.
-- **Članek** (`clanek.html`): lastna stran z napredkom branja, deljenjem,
-  sorodnimi članki in komentarji (s sliko ali povezavo, odgovori, uradni odgovori
-  uredništva z značko).
-- **Novice** (`novice.html`), **O strani** (`o-strani.html`), **Prijava / profil**
-  (`prijava.html`, lasten profil ali Google).
-- Novice se ob osvežitvi izrišejo takoj iz predpomnilnika brskalnika, oblak jih
-  posodobi v ozadju. Glavno zgodbo (`localStorage`, `astronomski-utrinek-lead-v1`) nariše že kratka
-  skripta v `index.html`; ob prvem obisku je do odgovora oblaka vidno ogrodje.
-- Iskanje ne loči velikih črk in strešic (»crna« najde »Črna«) in išče po naslovu,
-  povzetku, rubrikah in besedilu članka.
-- **Zasebnost in piškotki** (`zasebnost.html`, `/zasebnost`): politika zasebnosti
-  (upravljavec, podatki, pravne podlage, obdelovalci, hramba, piškotki, pravice).
-  Ko se spremeni način dela s podatki (nov ponudnik, nov piškotek), posodobi to stran
-  in datum na vrhu.
-- **Soglasje** (`consent.js`): pasica ob prvem obisku, enakovredna gumba Zavrni in
-  Dovoli statistiko, izbira v `localStorage` (`au-consent-v1`) za 12 mesecev.
-  V nogi je »Nastavitve piškotkov« za spremembo ali preklic.
-- **Tvoji podatki** (v profilu na `prijava.html`): bralec prenese kopijo profila in
-  komentarjev (JSON) ali sam izbriše račun skupaj z vsemi komentarji.
+- [Ob prvi objavi te različice](#ob-prvi-objavi-te-različice)
+- [Vzdrževanje](#vzdrževanje)
+- [Če kaj ne deluje](#če-kaj-ne-deluje)
+- [Uredništvo](#uredništvo)
+- [Javna stran](#javna-stran)
+- [Baza in pravila](#baza-in-pravila)
+- [Prijava in statistika](#prijava-in-statistika)
+- [Strežniške funkcije in iskalniki](#strežniške-funkcije-in-iskalniki)
+- [Razvoj](#razvoj)
+- [Datoteke](#datoteke)
 
-## Uredništvo (`/admin`)
+## Ob prvi objavi te različice
 
-Prijava z Google računom. Dostop imata uredniška e-naslova iz `firebase-config.js`
-(`EDITOR_EMAILS`) in bralci, ki jim lastnik podeli vlogo **admin** in se prijavijo z
-Googlom.
+Vrstni red je pomemben, naredi enkrat:
+
+1. Združi vejo v `main`. Vercel objavi stran sam.
+2. Odpri `/admin` in se prijavi. Uredništvo ob prvem odprtju samo sestavi kazalo člankov
+   in vsakemu doda čas objave. Do takrat stran deluje, le iskanje pozna samo naslove in
+   povzetke.
+3. Objavi nova pravila baze: v uredništvu **Nastavitve → Stanje → Kopiraj pravila**, nato v
+   [konzoli Firebase](https://console.firebase.google.com) **Realtime Database → Rules**
+   prilepi čez stara in klikni **Publish**. Tega ne delaj pred korakom 2: dokler kazala ni,
+   bi bila naslovnica z novimi pravili prazna.
+4. V **Nastavitve → Stanje** klikni **Preveri znova**. Vse vrstice naj imajo kljukico.
+5. Prenesi prvo varnostno kopijo.
+
+## Vzdrževanje
+
+Stran nima ničesar, kar bi bilo treba redno posodabljati. Našteto spodaj je vse, kar lahko
+v petih letih ustavi stran, na katero nihče ne pazi:
+
+| Kaj | Kako pogosto | Kje |
+| --- | --- | --- |
+| **Domena** `astronomskiutrinek.top` | Vklopi samodejno podaljšanje in poskrbi, da kartica ne poteče. Brez domene strani ni. | Pri ponudniku domene (ni kupljena prek Vercela) |
+| **Prijava v uredništvo** | Vsaj vsakih nekaj mesecev. Google lahko odjemalca za prijavo, ki ga pol leta nihče ne uporabi, izbriše (prej pošlje obvestilo). | `/admin` |
+| **Varnostna kopija** | Vsake tri mesece; uredništvo te spomni samo. | Nastavitve → Varnostna kopija |
+| **E-pošta Googla in Vercela** | Ko pride. Obvestila o ukinitvah pošljejo na naslov, s katerim si odprl račun. | |
+| **Node** na Vercelu | Ko Vercel sporoči, da različico ukinja: **Deployments →** zadnja objava **→ Redeploy**. Stran dela z Node 22 ali novejšim. | Vercel |
+
+Brezplačni paketi so za takšno stran dovolj. Vercelov (Hobby) je namenjen nekomercialnim
+stranem: če dodaš oglase, potrebuješ plačljivega. Firebase (Spark) dovoli 1 GB podatkov in
+10 GB prenosa na mesec; slike uredništvo pred shranjevanjem samo stisne.
+
+## Če kaj ne deluje
+
+| Težava | Kaj narediti |
+| --- | --- |
+| Članek se na naslovnici ne pokaže prav ali ga iskanje ne najde | Nastavitve → Stanje → **Obnovi kazalo** |
+| Shranjevanje v uredništvu javi, da baza zapis zavrača | Odjavi se in prijavi z računom iz `EDITOR_EMAILS`. Če ne pomaga, znova objavi pravila (zgoraj, korak 3). |
+| Prijava z Googlom ne dela več | V Firebase **Authentication → Sign-in method** preveri, da je **Google** vklopljen, in v **Settings → Authorized domains**, da je tam `astronomskiutrinek.top`. Če je Google odjemalca izbrisal, ga lahko v [Google Cloud](https://console.cloud.google.com/auth/clients) obnoviš v 30 dneh. Do takrat se prijavi z e-pošto in geslom istega naslova (naslov mora biti potrjen). |
+| Izgubljen ali pomotoma izbrisan članek | Članki → **Koš** (30 dni), sicer Nastavitve → Varnostna kopija → **Obnovi iz kopije** |
+| Preveč neželenih komentarjev | Nastavitve → Komentarji → **S potrditvijo** ali **Zaprti** |
+| Nova objava je stran pokvarila | Vercel → **Deployments** → prejšnja objava → **Instant Rollback** |
+
+## Uredništvo
+
+Naslov `/admin`, prijava z Googlom. Vstopijo lahko uredniška e-naslova iz
+`firebase-config.js` (`EDITOR_EMAILS`) in bralci, ki jim urednik dodeli vlogo **admin**.
 
 | Razdelek | Kaj omogoča |
 | --- | --- |
-| **Pregled** | Objavljeni, načrtovani, osnutki, komentarji brez odgovora, ogledi v 7 dneh; hitri odgovori, osnutki na mizi, graf ogledov. |
-| **Članki** | Zavihki (vsi, objavljeni, načrtovani, osnutki), iskanje, rubrika, zvezdica za izbor urednika, skupna dejanja (v osnutek, izbriši). |
-| **Urejevalnik** | Naslov, povzetek, besedilo z mednaslovi, citati, seznami, povezavami in slikami (iz datoteke, knjižnice ali povezave). Oblikovanje: krepko, ležeče, podčrtano, prečrtano, nadpisano in podpisano, **velikost** (4 stopnje), **barva** (7 barv iz palete strani), označeno, poravnava, ločilna črta, razveljavi in ponovi, počisti oblikovanje. Shrani se kot varni razredi (`t-*`, `c-*`, `hl`, `al-*`), ne kot poljuben `style`. Objava takoj, **načrtovana objava** ali **osnutek**. Naslovna slika z izrezom, vir, opis za iskalnike s predogledom, predogled članka, štetje besed. Sproti hrani lokalno kopijo in jo ponudi v obnovo. Popravek objavljenega članka ohrani datum in komentarje. |
-| **Komentarji** | Vse niti, filtri (brez odgovora, s sliko/povezavo, uradni), uradni odgovor, čiščenje komentarjev izbrisanih člankov. |
-| **Uporabniki** | Bralci s števci; predal s profilom, galerijo, komentarji, vlogami (moderator/admin), bani (1/7/30 dni) in izbrisom računa. Vloge, bane in izbris ureja samo lastnik. |
-| **Mediji** | Knjižnica slik (naložene in uporabljene v člankih), kopiranje, izbira v urejevalniku. |
-| **Rubrike** | Dodajanje, preimenovanje, vrstni red, brisanje (spremembe se prenesejo na članke) in stikalo »V glavi«, ki določi, katere rubrike so v navigaciji na vrhu strani. |
-| **Statistika** | Ogledi v 7/30/90 dneh in najbolj brani članki. |
-| **Nastavitve** | Uredniški podpis (ime, naziv, slika), stanje oblaka, izvoz člankov (JSON). |
+| **Pregled** | Kaj čaka nate (komentarji za potrditev, prijave, vprašanja brez odgovora), osnutki in načrtovani članki, ogledi, opozorila (pravila, kopija, slike na tujih straneh). |
+| **Članki** | Objavljeni, načrtovani, osnutki in koš; iskanje, razvrščanje, skupna dejanja. V košu ostanejo 30 dni. |
+| **Članek** | Besedilo z mednaslovi, citati, okvirji, seznami (Tab naredi podtočko), tabelami, slikami, videi z YouTuba in oblikovanjem iz nabora strani. Objava takoj ali ob uri, osnutek, predogled za računalnik in telefon, izrez naslovne slike, avtor fotografije, vir, opis za iskalnike, izklop komentarjev, podvajanje. Neshranjeno besedilo ostane v brskalniku in ga uredništvo ponudi v obnovo. |
+| **Komentarji** | Potrjevanje, prijavljeni komentarji, uradni odgovori, popravljanje in brisanje. |
+| **Bralci** | Iskanje, vloge (moderator, admin), blokada za 1, 7 ali 30 dni ali za vedno, izbris računa. Vloge, blokade in izbris ureja samo urednik. |
+| **Slike** | Knjižnica naloženih slik in naslovnice iz člankov. |
+| **Rubrike** | Dodajanje, preimenovanje, vrstni red, brisanje (spremembe veljajo tudi za članke) in izbira, katere so v glavi. |
+| **Statistika** | Ogledi po dnevih ali mesecih in najbolj brani članki. |
+| **Nastavitve** | Podpis, obvestilo na vrhu strani, komentarji (odprti, s potrditvijo, zaprti, samodejno zapiranje pri starih člankih), stran O strani, stik in družbena omrežja, Nebo nocoj, varnostna kopija, stanje. |
 
-Bližnjice: **Ctrl+K** hitri skoki, **Ctrl+S** shrani, **Esc** zapre okna.
+Bližnjice: **Ctrl+K** hitri skoki, **Ctrl+S** shrani, v besedilu še **Ctrl+B**, **Ctrl+I**,
+**Ctrl+U** in **Ctrl+K** za povezavo.
 
-## Firebase
+**Moderator** komentarje potrjuje, popravlja in briše kar pod članki, v uredništvo pa ne
+vstopi. **Admin** dela vse razen vlog, blokad in brisanja bralcev. Nov uredniški e-naslov dodaj na dveh mestih:
+v `EDITOR_EMAILS` in v vse pogoje `auth.token.email == '…'` v `database.rules.json`, nato
+objavi pravila.
 
-Baza: `https://astronomski-utrinek-2026-default-rtdb.europe-west1.firebasedatabase.app`
-(`firebase-config.js`). Stran uporablja REST API (`firebase.js`) in Google prijavo
-(Firebase Auth). Zapisi in branje zasebnih vej pošljejo ID žeton prijavljenega
-Google računa.
+## Javna stran
 
-| Pot | Vsebina | Branje | Pisanje |
+- **Naslovnica** (`/`) in **arhiv** (`/novice`, rubrika `?k=`, iskanje `?q=`). Iskanje ne loči
+  velikih črk in strešic in išče tudi po besedilih člankov.
+- **Članek** (`/novica/{id}/{opis}`) s podpisom, viri, deljenjem, tiskanjem, sorodnimi
+  članki in komentarji.
+- **Nebo nocoj** (`/nebo`): Sonce, Luna, planeti in dogodki za izbrani kraj in noč. Vse
+  izračuna brskalnik (Astronomy Engine), brez zunanjih storitev in brez vpisanih letnic,
+  zato ga ni treba posodabljati. V nastavitvah ga lahko izklopiš.
+- **Račun** (`/prijava`): e-pošta z geslom ali Google, ime in slika, izvoz podatkov, izbris
+  računa z vsemi komentarji.
+- **O strani**, **pogoji** (`/pogoji`), **zasebnost** (`/zasebnost`). Ko se spremeni ravnanje
+  s podatki (nov ponudnik, nov piškotek), popravi zasebnost in datum na njenem vrhu.
+
+## Baza in pravila
+
+Naslov baze je v `firebase-config.js`. Stran jo bere in piše prek REST (`firebase.js`);
+zasebne veje dobijo žeton prijavljenega računa. Kdo sme kaj, določajo izključno pravila v
+**`database.rules.json`**, zato morajo biti objavljena v konzoli.
+
+| Pot | Vsebina | Bere | Piše |
 | --- | --- | --- | --- |
-| `/articles/{id}` | članki (`status`: `published` / `scheduled` / `draft`, `publishAt`, `categories`, `featured`, `metaDescription`, `sourceUrl`) | vsi | urednik, admin |
-| `/site/profile`, `/site/categories` | uredniški podpis, rubrike (`items`, `navHidden` = skrite iz glave, `updatedAt`) | vsi | urednik, admin |
-| `/comments/{articleId}/{id}` | komentarji in odgovori | vsi | prijavljen avtor (`userId == auth.uid`, ne blokiran), moderator, urednik; uradni odgovor samo uredništvo |
-| `/roles/{userId}` | `role`, `bannedUntil` | vsi | lastnik |
-| `/users/{uid}` | profili bralcev (brez gesel) | urednik, admin, lastnik | lastnik (`auth.uid`), urednik |
-| `/media/{id}` | knjižnica slik | urednik, admin | urednik, admin |
-| `/stats/views/{id}`, `/stats/daily/{YYYY-MM-DD}` | ogledi | urednik, admin | vsi, samo +1 |
+| `articles/{id}` | članki v celoti | vsi, če je članek objavljen; osnutke, koš in prihodnje objave uredništvo | uredništvo |
+| `site/profile`, `site/categories`, `site/settings` | podpis, rubrike, nastavitve | vsi | uredništvo |
+| `site/index`, `site/search` | kazalo in besede za iskanje | vsi | uredništvo |
+| `desk` | kazalo osnutkov in koša, rešene naloge, datum kopije | uredništvo | uredništvo |
+| `comments/{članek}/{id}` | objavljeni komentarji | vsi | avtor (če ni blokiran), moderatorji, uredništvo |
+| `pending/{članek}/{id}` | komentarji, ki čakajo na potrditev | moderatorji, uredništvo | avtor, moderatorji, uredništvo |
+| `reports/{članek}/{id}/{bralec}` | prijave komentarjev | moderatorji, uredništvo | prijavljen bralec |
+| `users/{bralec}` | ime, e-naslov, slika | lastnik računa, uredništvo | lastnik računa, urednik |
+| `roles/{bralec}` | vloga, konec blokade | vsi | urednik |
+| `media/mala`, `media/velika` | knjižnica slik | uredništvo | uredništvo |
+| `stats/views`, `stats/daily` | ogledi po člankih in dnevih | uredništvo | vsi, a samo +1 |
 
-### Pravila baze (obvezno uveljavi)
+»Uredništvo« sta urednik in admin. Naslov načrtovanega članka je v javnem kazalu že pred
+objavo (stran ga ne pokaže, kdor pozna bazo, ga lahko prebere), besedilo pa ne.
 
-Pravila so v **`database.rules.json`**. Baza je bila ustvarjena v testnem načinu, kjer
-lahko vsak bere in piše vse, zato jih prilepi v konzolo:
+Čas objave varuje polje `publishTs`: do takrat baza prihodnjega članka bralcem ne da.
 
-1. [console.firebase.google.com](https://console.firebase.google.com) → projekt →
-   **Realtime Database → Rules**.
-2. Zamenjaj vsebino z vsebino `database.rules.json` in klikni **Publish**.
-3. Če dodaš uredniški e-naslov v `EDITOR_EMAILS`, ga dodaj tudi v pravila
-   (vsi pogoji `auth.token.email == '…'`).
+## Prijava in statistika
 
-Po objavi pravil: zapisuje samo prijavljen urednik (Google, preverjen e-naslov) ali
-admin z Google računom. Ogled lahko obiskovalec le poveča za 1. Seznam bralcev,
-statistika in mediji niso javno berljivi.
+- **Firebase → Authentication → Sign-in method**: vklopljena naj bosta **Google** in
+  **Email/Password**.
+- **Authentication → Settings → Authorized domains**: `astronomskiutrinek.top`.
+- Google Analytics (`measurementId` v `firebase-config.js`) se naloži šele, ko obiskovalec
+  dovoli statistiko (`consent.js`, `analytics.js`). Brez privolitve ni ne zahteve ne
+  piškotka. Hrambo podatkov v Google Analytics nastavi na največ 14 mesecev, kot obljublja
+  stran o zasebnosti.
 
-Znane omejitve (zaradi statične strani brez strežnika):
+## Strežniške funkcije in iskalniki
 
-- Lastni profili (e-pošta in geslo) so računi v Firebase Auth: prijava deluje na vsaki
-  napravi, »Pozabljeno geslo?« pošlje povezavo za novo geslo. Stari profili, ki so
-  živeli samo v brskalniku, se ob prvi prijavi z istim e-naslovom in geslom prenesejo
-  sami (nov `uid`). Njihovi starejši komentarji (`userId` = `u-…`) ostanejo vidni,
-  spremeni ali izbriše pa jih lahko samo še urednik; stare zapise `u-…` v `/users`
-  urednik po potrebi izbriše v razdelku Uporabniki.
-- Osnutki in načrtovani članki so v `/articles`, ki je javno berljiv; na strani se ne
-  prikažejo, dosegljivi pa so prek neposrednega REST klica.
-- Stari zapisi v `/users` lahko še vsebujejo polje `pass` iz prejšnje različice; po
-  objavi pravil jih v konzoli izbriši (polje `pass` pri vsakem uporabniku) in izbriši
-  vejo `/usersByEmail`.
+| Naslov | Datoteka | Kaj vrne |
+| --- | --- | --- |
+| `/novica/{id}/{opis}` | `api/clanek.js` | članek z naslovom, sliko, opisom in besedilom v HTML, da ga prav vidijo iskalniki in družbena omrežja; osnutki in prihodnje objave so 404 |
+| `/podatki.json` | `api/podatki.js` | podatki za naslovnico in arhiv v enem odgovoru, ki ga hrani Vercelov rob |
+| `/slika/{id}` | `api/slika.js` | slike iz baze kot prave datoteke |
+| `/sitemap.xml`, `/sitemap-news.xml` | `api/sitemap.js` | zemljevid strani in Google News (zadnjih 48 ur) |
+| `/rss.xml` | `api/rss.js` | zadnjih 30 člankov |
+| `/api/uvoz` | `api/uvoz.js` | prenos slike s tuje strani, samo za uredništvo |
 
-### Google prijava in Analytics
-
-1. **Authentication → Sign-in method**: vklopi **Google** in **Email/Password**
-   (brez slednjega registracija z e-pošto ne deluje).
-2. **Authentication → Settings → Authorized domains**: dodaj `astronomskiutrinek.top`
-   (in `www.`, če ga uporabljaš).
-3. Analytics (`G-MC6BYYG33W`) se naloži prek `analytics.js` **šele po privolitvi**
-   (`consent.js`). Brez nje ni zahteve na googletagmanager.com in ni piškotkov `_ga`.
-4. V Google Analytics (Skrbnik → Zbiranje in hramba podatkov) nastavi hrambo podatkov
-   na 2 ali 14 mesecev; politika navaja največ 14 mesecev.
-
-## SEO
-
-- **Strežniški izris članka**: `/novica/{id}/{opis}` postreže funkcija `api/clanek.js`. V HTML
-  vstavi naslov, opis, kanonično povezavo, Open Graph in Twitter kartico, `NewsArticle` in
-  `BreadcrumbList` JSON-LD ter besedilo članka, zato članek pravilno vidijo Google, Facebook,
-  X in drugi, ki ne zaganjajo JavaScripta. Star ali manjkajoč opis v povezavi preusmeri (301)
-  na pravo povezavo; osnutki in prihodnje objave vrnejo 404 z `noindex`.
-- Stare povezave `clanek.html?id=…` trajno preusmerijo na `/novica/…`.
-- **`/sitemap.xml`** in **`/sitemap-news.xml`** (Google News, zadnjih 48 ur) se sestavita iz
-  baze (`api/sitemap.js`); **`/rss.xml`** je RSS vir (`api/rss.js`).
-- **`/slika/{id}`** postreže naslovno sliko, shranjeno kot base64, kot pravo datoteko (za
-  `og:image` in iskalnike).
-- Naslovnica ima en `h1`, vse zgodbe (tudi glavna) so prave povezave. JSON-LD:
-  `NewsMediaOrganization`, `WebSite`, `CollectionPage`. `admin`, `prijava` in `/api/` so
-  izključeni iz indeksa.
-- Opis za iskalnike je `metaDescription` (sicer povzetek); predogled je v urejevalniku.
-- Lokalno (`npm start`) ostanejo povezave `clanek.html?id=…`, ker strežniških funkcij ni.
-
-V [Google Search Console](https://search.google.com/search-console) dodaj lastnino
-`https://astronomskiutrinek.top` in pošlji `sitemap.xml` ter `sitemap-news.xml`.
+V [Google Search Console](https://search.google.com/search-console) dodaj
+`https://astronomskiutrinek.top` in pošlji oba zemljevida strani.
 
 ## Razvoj
 
+Potrebuješ Node 22 ali novejši.
+
 ```bash
 npm install
+npm run demo
 ```
 
-```bash
-npm start
-```
+`npm run demo` odpre celo stran in uredništvo na `http://localhost:8080` z izmišljeno vsebino v
+pomnilniku in brez prave prijave: poskusiš lahko vse, prave baze se ne dotakne. `npm start`
+je enak, le da bere pravo bazo.
 
-```bash
-npm test
-```
+| Ukaz | Kaj naredi |
+| --- | --- |
+| `npm test` | odpre vse strani in uredništvo v navideznem brskalniku ter preveri, da vse deluje (pol minute, brez interneta) |
+| `node test-flow.js komentarji` | samo razdelki, ki imajo v imenu to besedo |
+| `npm run shell` | prenese skupno glavo in nogo v vse strani ter osveži odtise `?v=…` v povezavah |
+| `npm run test:rules` | preizkus pravil baze v Firebase emulatorju (potrebna je Java, navodila so v datoteki) |
+| `npm run favicons` | ikone iz `assets/brand/mark-favicon.svg` (potrebuje Playwright) |
 
-Glava in noga sta enaki na vseh javnih straneh. Uredi ju v `scripts/shell/header.html`
-in `scripts/shell/footer.html`, nato ju prenesi v vse strani:
+Po **vsaki** spremembi datoteke CSS ali JS, glave (`scripts/shell/header.html`) ali noge
+(`scripts/shell/footer.html`) zaženi `npm run shell`, sicer obiskovalci lahko dobijo novo
+stran s starim slogom. `npm test` na to opozori.
 
-```bash
-npm run shell
-```
+Če boš kdaj posodabljal knjižnici: Firebase je naveden v `firebase.js`, `prijava.html` in
+`admin.html` (povsod ista različica), Astronomy Engine je v `assets/vendor` in je naveden v
+`nebo.js` in `nebo.html`. Stari različici delujeta naprej, zato posodobitev ni nujna.
 
-Isti ukaz povezavam na sloge in skripte doda odtis vsebine (`css/site.css?v=…`).
-Zaženi ga po **vsaki** spremembi CSS ali JS, sicer bi obiskovalci lahko dobili novo
-stran s starim slogom iz predpomnilnika. Test (`npm test`) opozori, če odtisi niso
-posodobljeni.
+## Datoteke
 
-Glava se sama prilagodi vsebini: rubrike so v isti vrstici, v drugi vrstici ali v meniju
-s tremi črtami, odvisno od tega, ali gredo v prostor (ne le od širine zaslona).
-
-## Struktura
-
-- `index.html`, `novice.html`, `clanek.html`, `o-strani.html`, `prijava.html`, `zasebnost.html`: javne strani
-- `consent.js`, `analytics.js`: soglasje za piškotke in Google Analytics
-- `admin.html`, `admin.js`, `css/admin.css`: uredništvo (javni obiskovalci ga ne nalagajo)
-- `app.js`: skupna logika (članki, rubrike, komentarji, vloge, štetje ogledov)
-- `auth.js`: profili bralcev in Google prijava
-- `editor.js`: urejevalnik besedila in čiščenje HTML
-- `icons.js`: ikone
-- `firebase.js`, `firebase-config.js`: Firebase
-- `database.rules.json`: pravila baze
-- `api/`, `lib/seo.js`: strežniške funkcije (članek, sitemap, RSS, slike)
-- `css/tokens.css`, `css/base.css`, `css/site.css`, `css/fonts.css`: videz javne strani
-- `assets/brand/`: logotip (`mark.svg`) in faviconi
-- `assets/fonts/`: pisavi Newsreader in Inter
-- `scripts/sync-shell.js`, `scripts/make-favicons.js`: orodja
-- `test-flow.js`: celovit test (jsdom)
+| Datoteke | Vsebina |
+| --- | --- |
+| `index.html`, `novice.html`, `clanek.html`, `nebo.html`, `prijava.html`, `o-strani.html`, `pogoji.html`, `zasebnost.html`, `404.html` | javne strani |
+| `app.js` | skupno jedro: podatki, glava, prijava in vloge, naslovnica, arhiv |
+| `clanek.js`, `racun.js`, `nebo-stran.js` | članek s komentarji, račun, Nebo nocoj |
+| `shared.js` | pravila, ki jih uporabljajo brskalnik in strežniške funkcije (vidnost, datumi, povezave, izris besedila) |
+| `nebo.js` | astronomski izračuni |
+| `firebase.js`, `firebase-config.js`, `auth.js` | baza in računi |
+| `consent.js`, `analytics.js`, `icons.js` | soglasje, statistika, ikone |
+| `admin.html`, `admin.js`, `admin-clanek.js`, `admin-skupnost.js`, `admin-nastavitve.js`, `editor.js`, `slike.js` | uredništvo (javne strani ga ne naložijo) |
+| `api/`, `lib/seo.js`, `vercel.json` | strežniške funkcije, naslovi in varnostne glave |
+| `css/` | `tokens` (barve, mere), `fonts`, `base`, `site`, `besedilo` (besedilo članka, tudi v urejevalniku), `admin` |
+| `assets/` | logotip, pisavi Newsreader in Inter (licenca OFL), slike, knjižnica za nebo |
+| `scripts/`, `test-flow.js` | lokalni strežnik, predstavitvena vsebina, orodja, preizkusi |
+| `.vercelignore` | česa Vercel ne objavi (preizkusi, orodja, slike stare podobe) |

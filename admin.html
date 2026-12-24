@@ -3,7 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Uredništvo — Astronomski Utrinek." />
   <meta name="theme-color" content="#06080f" />
   <title>Uredništvo — Astronomski Utrinek</title>
   <meta name="robots" content="noindex, nofollow" />
@@ -11,73 +10,75 @@
   <link rel="icon" href="/assets/brand/mark-favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/assets/brand/favicon-96.png" sizes="96x96" type="image/png" />
   <link rel="apple-touch-icon" href="/assets/brand/favicon-180.png" />
-  <link rel="preload" href="assets/fonts/Newsreader-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="assets/fonts/Inter-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/fonts.css?v=62b3d1e244" />
-  <link rel="stylesheet" href="css/tokens.css?v=8556ba0df8" />
-  <link rel="stylesheet" href="css/base.css?v=167c7491f4" />
-  <link rel="stylesheet" href="css/admin.css?v=d9b2c76447" />
+  <link rel="preload" href="/assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/fonts.css?v=8dbde8bd15" />
+  <link rel="stylesheet" href="/css/tokens.css?v=8556ba0df8" />
+  <link rel="stylesheet" href="/css/base.css?v=ac13b47db3" />
+  <link rel="stylesheet" href="/css/besedilo.css?v=530e10ed41" />
+  <link rel="stylesheet" href="/css/admin.css?v=cb14a5e454" />
 </head>
 <body data-page="admin">
 
-  <!-- ===== Prijava ===== -->
-  <main class="login hidden" id="loginModal">
+  <!-- ===== Vstop ===== -->
+  <main class="login" id="loginView">
     <div class="login-card">
-      <img class="login-mark" src="assets/brand/mark.svg" alt="" width="96" height="63" />
+      <img class="login-mark" src="/assets/brand/mark.svg" alt="" width="96" height="63" />
       <h1>Uredništvo</h1>
-      <p class="login-sub">Astronomski utrinek. Vstop je odprt samo uredniškim Google računom.</p>
-      <button type="button" class="btn btn-primary login-google" id="googleLoginBtn">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21.6 12.23c0-.7-.06-1.37-.18-2.02H12v3.82h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.24c1.9-1.75 2.98-4.32 2.98-7.32z"/><path fill="currentColor" opacity=".8" d="M12 22c2.7 0 4.97-.9 6.62-2.43l-3.24-2.5c-.9.6-2.04.96-3.38.96-2.6 0-4.8-1.76-5.59-4.12H3.07v2.58A10 10 0 0 0 12 22z"/><path fill="currentColor" opacity=".6" d="M6.41 13.91a6 6 0 0 1 0-3.82V7.51H3.07a10 10 0 0 0 0 8.98z"/><path fill="currentColor" opacity=".9" d="M12 5.97c1.47 0 2.79.5 3.83 1.5l2.87-2.87A9.62 9.62 0 0 0 12 2a10 10 0 0 0-8.93 5.51l3.34 2.58C7.2 7.73 9.4 5.97 12 5.97z"/></svg>
-        Prijava z Google
-      </button>
+      <p class="login-sub" id="loginText">Preverjam prijavo …</p>
+      <div class="login-in hidden" id="loginIn">
+        <button type="button" class="btn btn-primary login-google" id="loginGoogle">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21.6 12.23c0-.7-.06-1.37-.18-2.02H12v3.82h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.24c1.9-1.75 2.98-4.32 2.98-7.32z"/><path fill="currentColor" opacity=".8" d="M12 22c2.7 0 4.97-.9 6.62-2.43l-3.24-2.5c-.9.6-2.04.96-3.38.96-2.6 0-4.8-1.76-5.59-4.12H3.07v2.58A10 10 0 0 0 12 22z"/><path fill="currentColor" opacity=".6" d="M6.41 13.91a6 6 0 0 1 0-3.82V7.51H3.07a10 10 0 0 0 0 8.98z"/><path fill="currentColor" opacity=".9" d="M12 5.97c1.47 0 2.79.5 3.83 1.5l2.87-2.87A9.62 9.62 0 0 0 12 2a10 10 0 0 0-8.93 5.51l3.34 2.58C7.2 7.73 9.4 5.97 12 5.97z"/></svg>
+          Prijava z Googlom
+        </button>
+        <a class="btn btn-ghost" href="/prijava?nazaj=/admin">Prijava z e-pošto in geslom</a>
+      </div>
+      <button type="button" class="btn login-out hidden" id="loginOut">Odjavi se in izberi drug račun</button>
       <p class="login-error hidden" id="loginError" role="alert"></p>
-      <a class="login-back" href="index.html">Nazaj na stran</a>
+      <a class="login-back" href="/">Nazaj na stran</a>
     </div>
   </main>
 
   <!-- ===== Uredništvo ===== -->
-  <div class="app hidden" id="adminPanel">
+  <div class="app hidden" id="app">
     <aside class="side" id="side" aria-label="Uredniški meni">
-      <a class="side-brand" href="#/pregled" data-route="pregled">
-        <img src="assets/brand/mark.svg" alt="" width="40" height="26" />
+      <a class="side-brand" href="#/pregled">
+        <img src="/assets/brand/mark.svg" alt="" width="40" height="26" />
         <span><b>Uredništvo</b><small>Astronomski utrinek</small></span>
       </a>
-
       <a class="side-new btn btn-primary" href="#/nov" data-route="nov"><span data-ico="plus"></span>Nov članek</a>
-
-      <nav class="side-nav">
+      <nav class="side-nav" aria-label="Razdelki">
         <a href="#/pregled" data-route="pregled"><span data-ico="grid"></span>Pregled</a>
-        <a href="#/clanki" data-route="clanki"><span data-ico="list"></span>Članki<em id="navCountArticles"></em></a>
-        <a href="#/komentarji" data-route="komentarji"><span data-ico="quote"></span>Komentarji<em id="navCountComments" class="is-alert"></em></a>
-        <a href="#/uporabniki" data-route="uporabniki"><span data-ico="users"></span>Uporabniki<em id="navCountUsers"></em></a>
-        <a href="#/mediji" data-route="mediji"><span data-ico="image"></span>Mediji</a>
+        <a href="#/clanki" data-route="clanki"><span data-ico="list"></span>Članki<em id="navArticles"></em></a>
+        <a href="#/komentarji" data-route="komentarji"><span data-ico="chat"></span>Komentarji<em id="navComments"></em></a>
+        <a href="#/uporabniki" data-route="uporabniki"><span data-ico="users"></span>Bralci<em id="navUsers"></em></a>
+        <a href="#/mediji" data-route="mediji"><span data-ico="image"></span>Slike</a>
         <a href="#/kategorije" data-route="kategorije"><span data-ico="tag"></span>Rubrike</a>
         <a href="#/statistika" data-route="statistika"><span data-ico="chart"></span>Statistika</a>
         <a href="#/nastavitve" data-route="nastavitve"><span data-ico="gear"></span>Nastavitve</a>
       </nav>
-
       <div class="side-foot">
-        <a class="side-site" href="index.html" target="_blank" rel="noopener"><span data-ico="external"></span>Odpri stran</a>
+        <a class="side-site" href="/" target="_blank" rel="noopener"><span data-ico="external"></span>Odpri stran</a>
         <div class="side-me">
-          <img id="sideAvatar" src="assets/brand/favicon-96.png" alt="" width="34" height="34" />
-          <div class="side-me-text">
-            <strong id="profileName">Urednik</strong>
-            <span id="ownerEmail" class="hidden"></span>
-          </div>
-          <button type="button" class="icon-btn" id="adminLogout" title="Odjava" aria-label="Odjava"><span data-ico="logout"></span></button>
+          <img id="meAvatar" src="/assets/brand/favicon-96.png" alt="" width="34" height="34" />
+          <div class="side-me-text"><strong id="meName">Urednik</strong><span id="meEmail"></span></div>
+          <button type="button" class="icon-btn" id="logout" title="Odjava" aria-label="Odjava"><span data-ico="logout"></span></button>
         </div>
       </div>
     </aside>
     <div class="side-scrim" id="sideScrim"></div>
 
-    <div class="main" id="main">
-      <header class="topbar" id="topbar">
+    <main class="main" id="main">
+      <header class="topbar">
         <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="Meni" aria-controls="side" aria-expanded="false"><span data-ico="menu"></span></button>
         <h1 class="topbar-title" id="viewTitle">Pregled</h1>
-        <button type="button" class="palette-btn" id="paletteBtn">
+        <button type="button" class="palette-btn" id="paletteBtn" aria-label="Hitri skoki">
           <span data-ico="search"></span><span class="palette-btn-text">Skoči na članek ali razdelek</span><kbd>Ctrl K</kbd>
         </button>
+        <a class="icon-btn topbar-new" href="#/nov" aria-label="Nov članek" title="Nov članek"><span data-ico="plus"></span></a>
       </header>
+
+      <div class="boot" id="boot" role="status"><p id="bootText">Nalagam uredništvo …</p><button type="button" class="btn btn-small hidden" id="bootRetry">Poskusi znova</button></div>
 
       <!-- Pregled -->
       <section class="view" data-view="pregled">
@@ -85,19 +86,20 @@
           <p class="desk-date" id="deskDate"></p>
           <h2 class="desk-greet" id="deskGreet">Dober dan.</h2>
         </div>
-        <div class="figures" id="statGrid"></div>
+        <div class="alerts" id="deskAlerts"></div>
+        <div class="figures" id="deskFigures"></div>
         <div class="desk-grid">
           <section class="panel">
-            <header class="panel-head"><h3>Čaka na odgovor</h3><a href="#/komentarji" data-route="komentarji">Vsi komentarji</a></header>
-            <div id="dashComments" class="panel-body"></div>
+            <header class="panel-head"><h3>Čaka nate</h3><a href="#/komentarji">Vsi komentarji</a></header>
+            <div id="deskWaiting" class="panel-body"></div>
           </section>
           <section class="panel">
-            <header class="panel-head"><h3>Na mizi</h3><a href="#/clanki" data-route="clanki">Vsi članki</a></header>
-            <div id="dashDrafts" class="panel-body"></div>
+            <header class="panel-head"><h3>Na mizi</h3><a href="#/clanki">Vsi članki</a></header>
+            <div id="deskDrafts" class="panel-body"></div>
           </section>
           <section class="panel panel-wide">
-            <header class="panel-head"><h3>Ogledi v zadnjih 14 dneh</h3><a href="#/statistika" data-route="statistika">Statistika</a></header>
-            <div id="dashViews" class="panel-body"></div>
+            <header class="panel-head"><h3>Ogledi v zadnjih 14 dneh</h3><a href="#/statistika">Statistika</a></header>
+            <div id="deskViews" class="panel-body"></div>
           </section>
         </div>
       </section>
@@ -105,64 +107,72 @@
       <!-- Članki -->
       <section class="view" data-view="clanki">
         <div class="list-tools">
-          <div class="tabs" id="articleTabs" role="tablist" aria-label="Stanje člankov">
-            <button type="button" role="tab" data-afilter="all" class="is-active">Vsi <span></span></button>
-            <button type="button" role="tab" data-afilter="published">Objavljeni <span></span></button>
-            <button type="button" role="tab" data-afilter="scheduled">Načrtovani <span></span></button>
-            <button type="button" role="tab" data-afilter="draft">Osnutki <span></span></button>
+          <div class="tabs" id="listTabs" role="group" aria-label="Stanje člankov">
+            <button type="button" data-tab="all">Vsi <span></span></button>
+            <button type="button" data-tab="published">Objavljeni <span></span></button>
+            <button type="button" data-tab="scheduled">Načrtovani <span></span></button>
+            <button type="button" data-tab="draft">Osnutki <span></span></button>
+            <button type="button" data-tab="trash">Koš <span></span></button>
           </div>
           <div class="list-tools-right">
-            <select class="text-input select" id="articleCat" aria-label="Rubrika"></select>
-            <input class="text-input" type="search" id="articleSearch" placeholder="Išči po naslovu" aria-label="Išči po naslovu" />
+            <select class="text-input select" id="listCat" aria-label="Rubrika"></select>
+            <input class="text-input" type="search" id="listSearch" placeholder="Išči članke" aria-label="Išči po naslovu in povzetku" />
           </div>
         </div>
+        <p class="list-note hidden" id="trashNote"><span>Članki v košu se po 30 dneh dokončno izbrišejo.</span><button type="button" class="link-btn danger" id="trashEmpty">Izprazni koš</button></p>
         <div class="bulk hidden" id="bulkBar">
           <span id="bulkCount"></span>
           <button type="button" class="btn btn-small" data-bulk="draft">Umakni v osnutke</button>
-          <button type="button" class="btn btn-small btn-danger-ghost" data-bulk="delete">Izbriši</button>
-          <button type="button" class="btn btn-small btn-ghost" data-bulk="clear">Prekliči izbor</button>
+          <button type="button" class="btn btn-small btn-danger-ghost" data-bulk="trash">V koš</button>
+          <button type="button" class="btn btn-small" data-bulk="restore">Vrni iz koša</button>
+          <button type="button" class="btn btn-small btn-danger-ghost" data-bulk="purge">Dokončno izbriši</button>
+          <button type="button" class="btn btn-small btn-ghost" data-bulk="none">Prekliči izbor</button>
         </div>
         <div class="table-wrap">
           <table class="table articles-table">
             <thead>
               <tr>
-                <th class="col-check"><input type="checkbox" id="selectAll" aria-label="Izberi vse" /></th>
-                <th class="col-star"><span class="sr-only">Izbor urednika</span></th>
-                <th>Naslov</th>
+                <th class="col-check"><input type="checkbox" id="listAll" aria-label="Izberi vse prikazane" /></th>
+                <th class="col-star"><span class="sr-only">Glavna zgodba</span></th>
+                <th data-sort="title"><button type="button">Naslov</button></th>
                 <th>Stanje</th>
-                <th>Datum</th>
-                <th class="num">Ogledi</th>
+                <th data-sort="date"><button type="button">Datum</button></th>
+                <th class="num" data-sort="views"><button type="button">Ogledi</button></th>
                 <th class="col-actions"><span class="sr-only">Dejanja</span></th>
               </tr>
             </thead>
-            <tbody id="adminList"></tbody>
+            <tbody id="listRows"></tbody>
           </table>
         </div>
-        <div class="empty hidden" id="adminListEmpty"></div>
+        <div class="empty hidden" id="listEmpty"></div>
+        <div class="more"><button type="button" class="btn btn-small hidden" id="listMore">Pokaži več</button></div>
       </section>
 
-      <!-- Urejevalnik -->
-      <section class="view view-editor" data-view="uredi" aria-label="Urejevalnik">
-        <form id="articleForm" class="editor" novalidate>
+      <!-- Urejanje članka -->
+      <section class="view view-editor" data-view="uredi" aria-label="Urejanje članka">
+        <form id="articleForm" class="editor" novalidate autocomplete="off">
           <div class="editor-bar">
-            <a class="editor-back" href="#/clanki" data-route="clanki"><span data-ico="arrow"></span>Članki</a>
-            <span class="save-state" id="saveState" aria-live="polite"></span>
+            <a class="editor-back" href="#/clanki"><span data-ico="arrow"></span><span>Članki</span></a>
+            <span class="save-state" id="saveState" role="status"></span>
             <div class="editor-actions">
-              <button type="button" class="btn btn-ghost btn-small" id="previewBtn" aria-label="Predogled"><span data-ico="eye"></span><span class="btn-label">Predogled</span></button>
-              <button type="button" class="btn btn-small" id="saveDraftBtn">Shrani osnutek</button>
+              <button type="button" class="btn btn-ghost btn-small" id="previewBtn"><span data-ico="eye"></span><span class="btn-label">Predogled</span></button>
+              <button type="button" class="btn btn-small" id="draftBtn">Shrani osnutek</button>
               <button type="submit" class="btn btn-primary btn-small" id="publishBtn">Objavi</button>
             </div>
           </div>
-
-          <div class="restore hidden" id="restoreBar" role="status">
-            <span id="restoreText"></span>
-            <button type="button" class="btn btn-small" id="restoreYes">Obnovi</button>
-            <button type="button" class="btn btn-small btn-ghost" id="restoreNo">Zavrzi</button>
+          <div class="restore hidden" id="copyBar" role="status">
+            <span id="copyText"></span>
+            <button type="button" class="btn btn-small" id="copyUse">Obnovi</button>
+            <button type="button" class="btn btn-small btn-ghost" id="copyDrop">Zavrzi</button>
+          </div>
+          <p class="form-error hidden" id="formError" role="alert"></p>
+          <div class="editor-panes" id="editorPanes" role="group" aria-label="Del članka">
+            <button type="button" data-pane="text" class="is-on">Besedilo</button>
+            <button type="button" data-pane="side">Objava in slika</button>
           </div>
 
-          <div class="editor-body">
+          <div class="editor-body" data-pane="text">
             <div class="editor-main">
-              <p class="form-error hidden" id="formError" role="alert"></p>
               <label class="sr-only" for="fTitle">Naslov</label>
               <textarea id="fTitle" class="ed-title" rows="1" maxlength="180" placeholder="Naslov novice"></textarea>
               <label class="sr-only" for="fSummary">Povzetek</label>
@@ -172,130 +182,162 @@
                 <button type="button" data-cmd="undo" title="Razveljavi (Ctrl+Z)" aria-label="Razveljavi"><span data-ico="undo"></span></button>
                 <button type="button" data-cmd="redo" title="Ponovi (Ctrl+Y)" aria-label="Ponovi"><span data-ico="redo"></span></button>
                 <span class="tb-sep"></span>
-                <button type="button" data-cmd="formatBlock" data-value="P" title="Navaden odstavek">Besedilo</button>
-                <button type="button" data-cmd="formatBlock" data-value="H2" title="Mednaslov">H2</button>
-                <button type="button" data-cmd="formatBlock" data-value="H3" title="Manjši mednaslov">H3</button>
+                <button type="button" class="tb-drop tb-block" data-menu aria-haspopup="true" aria-expanded="false" aria-controls="menuBlock" title="Slog odstavka"><span data-block-name>Besedilo</span><span data-ico="down"></span></button>
                 <span class="tb-sep"></span>
                 <button type="button" data-cmd="bold" title="Krepko (Ctrl+B)" aria-label="Krepko"><span data-ico="bold"></span></button>
                 <button type="button" data-cmd="italic" title="Ležeče (Ctrl+I)" aria-label="Ležeče"><span data-ico="italic"></span></button>
-                <button type="button" data-cmd="underline" title="Podčrtano (Ctrl+U)" aria-label="Podčrtano"><span data-ico="underline"></span></button>
-                <button type="button" data-cmd="strikeThrough" title="Prečrtano" aria-label="Prečrtano"><span data-ico="strike"></span></button>
-                <button type="button" data-cmd="superscript" title="Nadpisano (npr. km²)" aria-label="Nadpisano" class="tb-text">x<sup>2</sup></button>
-                <button type="button" data-cmd="subscript" title="Podpisano (npr. H₂O)" aria-label="Podpisano" class="tb-text">x<sub>2</sub></button>
+                <button type="button" data-cmd="link" title="Povezava (Ctrl+K)" aria-label="Povezava"><span data-ico="link"></span></button>
+                <button type="button" class="tb-drop" data-menu aria-haspopup="true" aria-expanded="false" aria-controls="menuText" title="Velikost, barva in drugo oblikovanje" aria-label="Drugo oblikovanje"><span data-ico="textColor"></span><span data-ico="down"></span></button>
                 <span class="tb-sep"></span>
-                <div class="tb-menu">
-                  <button type="button" class="tb-drop" data-menu aria-haspopup="true" aria-expanded="false" aria-controls="menuSize" title="Velikost besedila">
-                    <span data-ico="textSize"></span><span class="tb-drop-label">Velikost</span>
-                  </button>
-                  <div class="tb-pop tb-pop-size" id="menuSize" role="group" aria-label="Velikost besedila" hidden>
-                    <button type="button" data-cmd="size" data-value="t-sm"><span class="t-sm">Majhna</span></button>
-                    <button type="button" data-cmd="size" data-value=""><span>Navadna</span></button>
-                    <button type="button" data-cmd="size" data-value="t-lg"><span class="t-lg">Velika</span></button>
-                    <button type="button" data-cmd="size" data-value="t-xl"><span class="t-xl">Zelo velika</span></button>
-                  </div>
-                </div>
-                <div class="tb-menu">
-                  <button type="button" class="tb-drop" data-menu aria-haspopup="true" aria-expanded="false" aria-controls="menuColor" title="Barva besedila">
-                    <span data-ico="textColor"></span><span class="tb-drop-label">Barva</span>
-                  </button>
-                  <div class="tb-pop tb-pop-color" id="menuColor" role="group" aria-label="Barva besedila" hidden>
-                    <button type="button" data-cmd="color" data-value=""><i class="sw sw-default" aria-hidden="true"></i>Privzeta</button>
-                    <button type="button" data-cmd="color" data-value="c-accent"><i class="sw c-accent" aria-hidden="true"></i>Jantarna</button>
-                    <button type="button" data-cmd="color" data-value="c-blue"><i class="sw c-blue" aria-hidden="true"></i>Modra</button>
-                    <button type="button" data-cmd="color" data-value="c-green"><i class="sw c-green" aria-hidden="true"></i>Zelena</button>
-                    <button type="button" data-cmd="color" data-value="c-red"><i class="sw c-red" aria-hidden="true"></i>Rdeča</button>
-                    <button type="button" data-cmd="color" data-value="c-violet"><i class="sw c-violet" aria-hidden="true"></i>Vijolična</button>
-                    <button type="button" data-cmd="color" data-value="c-muted"><i class="sw c-muted" aria-hidden="true"></i>Siva</button>
-                  </div>
-                </div>
-                <button type="button" data-cmd="mark" title="Označi (izpostavi z ozadjem), ponoven klik odstrani" aria-label="Označi"><span data-ico="marker"></span></button>
+                <button type="button" class="tb-drop" data-menu aria-haspopup="true" aria-expanded="false" aria-controls="menuImage" title="Slika" aria-label="Slika"><span data-ico="image"></span><span data-ico="down"></span></button>
+                <button type="button" data-cmd="video" title="Video z YouTuba" aria-label="Video z YouTuba"><span data-ico="video"></span></button>
+                <button type="button" data-cmd="table" title="Tabela" aria-label="Tabela"><span data-ico="table"></span></button>
                 <span class="tb-sep"></span>
-                <button type="button" data-cmd="align" data-value="" title="Poravnaj levo" aria-label="Poravnaj levo"><span data-ico="alignLeft"></span></button>
-                <button type="button" data-cmd="align" data-value="al-center" title="Poravnaj na sredino" aria-label="Poravnaj na sredino"><span data-ico="alignCenter"></span></button>
-                <button type="button" data-cmd="align" data-value="al-right" title="Poravnaj desno" aria-label="Poravnaj desno"><span data-ico="alignRight"></span></button>
-                <span class="tb-sep"></span>
-                <button type="button" data-cmd="insertUnorderedList" title="Seznam" aria-label="Seznam"><span data-ico="list"></span></button>
-                <button type="button" data-cmd="insertOrderedList" title="Oštevilčen seznam" aria-label="Oštevilčen seznam"><span data-ico="listOl"></span></button>
-                <button type="button" data-cmd="formatBlock" data-value="BLOCKQUOTE" title="Citat" aria-label="Citat"><span data-ico="quote"></span></button>
+                <button type="button" data-cmd="insertUnorderedList" title="Seznam (Tab naredi podtočko)" aria-label="Seznam"><span data-ico="list"></span></button>
+                <button type="button" data-cmd="insertOrderedList" title="Oštevilčen seznam (Tab naredi podtočko)" aria-label="Oštevilčen seznam"><span data-ico="listOl"></span></button>
+                <button type="button" class="tb-drop" data-menu aria-haspopup="true" aria-expanded="false" aria-controls="menuAlign" title="Poravnava" aria-label="Poravnava"><span data-ico="alignLeft"></span><span data-ico="down"></span></button>
                 <button type="button" data-cmd="hr" title="Ločilna črta" aria-label="Ločilna črta"><span data-ico="divider"></span></button>
-                <span class="tb-sep"></span>
-                <button type="button" data-cmd="link" title="Povezava" aria-label="Povezava"><span data-ico="link"></span></button>
-                <button type="button" data-cmd="image-file" title="Naloži sliko" aria-label="Naloži sliko"><span data-ico="image"></span></button>
-                <button type="button" data-cmd="image-library" title="Slika iz knjižnice" aria-label="Slika iz knjižnice"><span data-ico="grid"></span></button>
-                <button type="button" data-cmd="image-url" title="Slika s povezave" aria-label="Slika s povezave"><span data-ico="photo"></span></button>
-                <span class="tb-sep"></span>
+                <button type="button" class="tb-drop" data-menu aria-haspopup="true" aria-expanded="false" aria-controls="menuChars" title="Posebni znaki" aria-label="Posebni znaki"><span data-ico="omega"></span><span data-ico="down"></span></button>
                 <button type="button" data-cmd="clear" title="Počisti oblikovanje izbranega besedila" aria-label="Počisti oblikovanje"><span data-ico="eraser"></span></button>
-                <input type="file" accept="image/*" data-image-file hidden />
+                <input type="file" accept="image/*" multiple data-image-file hidden />
               </div>
-              <div id="richEditor" class="ed-body prose" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Besedilo članka"></div>
-              <textarea id="fContent" hidden></textarea>
+
+              <div class="tb-pop" id="menuBlock" role="group" aria-label="Slog odstavka" hidden>
+                <button type="button" data-cmd="block" data-value="P">Besedilo</button>
+                <button type="button" data-cmd="block" data-value="H2" class="pop-h2">Mednaslov</button>
+                <button type="button" data-cmd="block" data-value="H3" class="pop-h3">Podnaslov</button>
+                <button type="button" data-cmd="block" data-value="BLOCKQUOTE" class="pop-quote">Citat</button>
+                <button type="button" data-cmd="block" data-value="BOX" class="pop-box">Okvir</button>
+              </div>
+              <div class="tb-pop tb-pop-text" id="menuText" role="group" aria-label="Oblikovanje besedila" hidden>
+                <div class="pop-row">
+                  <button type="button" data-cmd="underline" title="Podčrtano (Ctrl+U)" aria-label="Podčrtano"><span data-ico="underline"></span></button>
+                  <button type="button" data-cmd="strikeThrough" title="Prečrtano" aria-label="Prečrtano"><span data-ico="strike"></span></button>
+                  <button type="button" data-cmd="superscript" title="Nadpisano (km²)" aria-label="Nadpisano" class="tb-text">x<sup>2</sup></button>
+                  <button type="button" data-cmd="subscript" title="Podpisano (H₂O)" aria-label="Podpisano" class="tb-text">x<sub>2</sub></button>
+                  <button type="button" data-cmd="mark" title="Označi z ozadjem; ponoven klik odstrani" aria-label="Označi"><span data-ico="marker"></span></button>
+                </div>
+                <p class="pop-label">Velikost</p>
+                <div class="pop-row">
+                  <button type="button" data-cmd="size" data-value="t-sm" class="pop-size" style="font-size:.82rem">Majhna</button>
+                  <button type="button" data-cmd="size" data-value="" class="pop-size">Navadna</button>
+                  <button type="button" data-cmd="size" data-value="t-lg" class="pop-size" style="font-size:1.08rem">Velika</button>
+                  <button type="button" data-cmd="size" data-value="t-xl" class="pop-size" style="font-size:1.24rem">Največja</button>
+                </div>
+                <p class="pop-label">Barva</p>
+                <div class="pop-row">
+                  <button type="button" data-cmd="color" data-value="" title="Privzeta" aria-label="Privzeta barva"><i class="sw sw-default"></i></button>
+                  <button type="button" data-cmd="color" data-value="c-accent" title="Jantarna" aria-label="Jantarna"><i class="sw c-accent"></i></button>
+                  <button type="button" data-cmd="color" data-value="c-blue" title="Modra" aria-label="Modra"><i class="sw c-blue"></i></button>
+                  <button type="button" data-cmd="color" data-value="c-green" title="Zelena" aria-label="Zelena"><i class="sw c-green"></i></button>
+                  <button type="button" data-cmd="color" data-value="c-red" title="Rdeča" aria-label="Rdeča"><i class="sw c-red"></i></button>
+                  <button type="button" data-cmd="color" data-value="c-violet" title="Vijolična" aria-label="Vijolična"><i class="sw c-violet"></i></button>
+                  <button type="button" data-cmd="color" data-value="c-muted" title="Siva" aria-label="Siva"><i class="sw c-muted"></i></button>
+                </div>
+              </div>
+              <div class="tb-pop" id="menuImage" role="group" aria-label="Slika" hidden>
+                <button type="button" data-cmd="image-file"><span data-ico="upload"></span>Naloži iz naprave</button>
+                <button type="button" data-cmd="image-library"><span data-ico="grid"></span>Izberi iz knjižnice</button>
+                <button type="button" data-cmd="image-url"><span data-ico="link"></span>Dodaj s povezave</button>
+              </div>
+              <div class="tb-pop" id="menuAlign" role="group" aria-label="Poravnava" hidden>
+                <button type="button" data-cmd="align" data-value=""><span data-ico="alignLeft"></span>Levo</button>
+                <button type="button" data-cmd="align" data-value="al-center"><span data-ico="alignCenter"></span>Na sredino</button>
+                <button type="button" data-cmd="align" data-value="al-right"><span data-ico="alignRight"></span>Desno</button>
+              </div>
+              <div class="tb-pop tb-pop-chars" id="menuChars" role="group" aria-label="Posebni znaki" hidden></div>
+
+              <div class="ed-stage">
+                <div id="richEditor" class="ed-body article-content" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Besedilo članka" spellcheck="true" lang="sl"></div>
+              </div>
             </div>
 
-            <aside class="editor-side" aria-label="Nastavitve članka">
-              <section class="side-block">
+            <aside class="editor-side" aria-label="Objava in slika">
+              <section class="side-block" id="publishBlock">
                 <h3>Objava</h3>
-                <div class="status-choice" id="statusChoice" role="radiogroup" aria-label="Način objave">
-                  <label><input type="radio" name="fStatus" value="published" checked /><span>Takoj</span></label>
-                  <label><input type="radio" name="fStatus" value="scheduled" /><span>Načrtuj</span></label>
-                  <label><input type="radio" name="fStatus" value="draft" /><span>Osnutek</span></label>
+                <div class="segmented" id="whenChoice" role="radiogroup" aria-label="Kdaj naj članek izide">
+                  <label><input type="radio" name="when" value="now" checked /><span>Takoj</span></label>
+                  <label><input type="radio" name="when" value="later" /><span>Ob uri</span></label>
                 </div>
-                <div class="sched hidden" id="schedWrap">
-                  <label class="field-label" for="fPublishAt">Objavi ob</label>
-                  <input class="text-input" type="datetime-local" id="fPublishAt" />
+                <div class="hidden" id="whenWrap">
+                  <label class="field-label" for="fWhen" id="whenLabel">Objavi ob</label>
+                  <input class="text-input" type="datetime-local" id="fWhen" />
                 </div>
-                <p class="side-note" id="pubNote"></p>
+                <label class="check hidden" id="keepDateWrap"><input type="checkbox" id="fKeepDate" checked /><span id="keepDateText"></span></label>
+                <label class="check"><input type="checkbox" id="fFeatured" /><span>Glavna zgodba na naslovnici</span></label>
+                <label class="check"><input type="checkbox" id="fComments" checked /><span>Bralci lahko komentirajo</span></label>
+                <ul class="hints" id="hints"></ul>
+                <button type="button" class="link-btn hidden" id="withdrawBtn">Umakni v osnutke</button>
+              </section>
+
+              <section class="side-block" id="coverBlock">
+                <h3>Naslovna slika</h3>
+                <div class="crop hidden" id="cropWrap">
+                  <div class="crop-stage" id="cropStage" tabindex="0" role="group" aria-label="Izrez slike: povleci sliko ali uporabi puščice"><img id="coverImg" alt="" draggable="false" /></div>
+                  <div class="crop-row">
+                    <label class="field-label" for="cropZoom">Povečava</label>
+                    <input type="range" id="cropZoom" min="100" max="250" value="100" />
+                    <button type="button" class="link-btn danger" id="coverRemove">Odstrani</button>
+                  </div>
+                  <p class="side-note">Povleci sliko, da izbereš izrez.</p>
+                </div>
+                <div class="cover-actions">
+                  <button type="button" class="btn btn-small" id="coverUpload">Naloži</button>
+                  <button type="button" class="btn btn-small" id="coverLibrary">Knjižnica</button>
+                  <button type="button" class="btn btn-small" id="coverUrl">Povezava</button>
+                  <input type="file" id="coverFile" accept="image/*" hidden />
+                </div>
+                <div class="cover-fields hidden" id="coverFields">
+                  <div>
+                    <label class="field-label" for="fImageAlt">Kaj je na sliki?</label>
+                    <input class="text-input" id="fImageAlt" maxlength="200" placeholder="Za slepe bralce in iskalnike" />
+                  </div>
+                  <div>
+                    <label class="field-label" for="fImageCredit">Avtor fotografije</label>
+                    <input class="text-input" id="fImageCredit" maxlength="160" placeholder="npr. NASA/ESA" />
+                  </div>
+                </div>
               </section>
 
               <section class="side-block">
                 <h3>Rubrike</h3>
-                <div class="cat-checks" id="fCats"></div>
+                <div class="cat-checks" id="fCats" role="group" aria-label="Rubrike" tabindex="-1"></div>
               </section>
 
               <section class="side-block">
-                <h3>Naslovna slika</h3>
-                <div class="cover-actions">
-                  <label class="btn btn-small" for="coverFile"><span data-ico="image"></span>Naloži</label>
-                  <button type="button" class="btn btn-small" id="coverLibrary"><span data-ico="grid"></span>Iz knjižnice</button>
-                  <input type="file" id="coverFile" accept="image/*" hidden />
+                <h3>Podpis in vir</h3>
+                <div>
+                  <label class="field-label" for="fAuthor">Avtor</label>
+                  <input class="text-input" id="fAuthor" maxlength="60" />
                 </div>
-                <label class="sr-only" for="fImage">Povezava do naslovne slike</label>
-                <input class="text-input" type="url" id="fImage" placeholder="ali prilepi povezavo do slike" />
-                <div class="crop hidden" id="cropStudio">
-                  <div class="crop-stage" id="cropStage"><img id="coverPreview" alt="Predogled naslovne slike" /></div>
-                  <div class="crop-row">
-                    <label class="field-label" for="cropZoom">Povečava</label>
-                    <input type="range" id="cropZoom" min="100" max="250" value="100" />
-                    <button type="button" class="link-btn" id="coverRemove">Odstrani</button>
-                  </div>
-                  <p class="side-note">Povleci sliko, da izbereš izrez za kartice.</p>
+                <div>
+                  <label class="field-label" for="fSourceUrl">Povezava do vira</label>
+                  <input class="text-input" type="url" id="fSourceUrl" placeholder="https://…" />
                 </div>
-                <input type="hidden" id="fImageX" value="50" />
-                <input type="hidden" id="fImageY" value="50" />
-                <input type="hidden" id="fImageZ" value="1" />
-              </section>
-
-              <section class="side-block">
-                <h3>Vir</h3>
-                <label class="sr-only" for="fSourceUrl">Povezava do vira</label>
-                <input class="text-input" type="url" id="fSourceUrl" placeholder="https://…" />
-                <label class="sr-only" for="fSourceLabel">Ime vira</label>
-                <input class="text-input" type="text" id="fSourceLabel" placeholder="Ime vira, npr. NASA" />
+                <div>
+                  <label class="field-label" for="fSourceLabel">Ime vira</label>
+                  <input class="text-input" id="fSourceLabel" maxlength="80" placeholder="npr. NASA" />
+                </div>
               </section>
 
               <section class="side-block">
                 <h3>Prikaz v iskalnikih</h3>
                 <label class="sr-only" for="fMeta">Opis za iskalnike</label>
-                <textarea class="text-input" id="fMeta" rows="3" maxlength="160" placeholder="Kratek opis. Če ostane prazno, se uporabi povzetek."></textarea>
+                <textarea class="text-input" id="fMeta" rows="3" maxlength="160" placeholder="Kratek opis. Če ostane prazno, velja povzetek."></textarea>
                 <div class="serp" aria-hidden="true">
                   <span class="serp-url">astronomskiutrinek.top › novica</span>
-                  <span class="serp-title" id="serpTitle">Naslov novice</span>
+                  <span class="serp-title" id="serpTitle"></span>
                   <span class="serp-desc" id="serpDesc"></span>
                 </div>
               </section>
 
               <section class="side-block side-facts">
-                <p id="wordCount">0 besed</p>
-                <button type="button" class="link-btn danger hidden" id="deleteArticleBtn">Izbriši članek</button>
+                <p id="facts"></p>
+                <div class="side-links hidden" id="articleLinks">
+                  <a class="link-btn" id="articleOpen" target="_blank" rel="noopener">Odpri na strani</a>
+                  <button type="button" class="link-btn" id="duplicateBtn">Podvoji članek</button>
+                  <button type="button" class="link-btn danger" id="trashBtn">Premakni v koš</button>
+                </div>
               </section>
             </aside>
           </div>
@@ -305,54 +347,62 @@
       <!-- Komentarji -->
       <section class="view" data-view="komentarji">
         <div class="list-tools">
-          <div class="tabs" id="commentFilter" role="tablist" aria-label="Filter komentarjev">
-            <button type="button" class="seg is-active" data-cfilter="all">Vsi</button>
-            <button type="button" class="seg" data-cfilter="unanswered">Brez odgovora</button>
-            <button type="button" class="seg" data-cfilter="media">S sliko ali povezavo</button>
-            <button type="button" class="seg" data-cfilter="official">Z mojim odgovorom</button>
+          <div class="tabs" id="talkTabs" role="group" aria-label="Filter komentarjev">
+            <button type="button" data-tab="all">Vsi <span></span></button>
+            <button type="button" data-tab="pending">Za potrditev <span></span></button>
+            <button type="button" data-tab="reported">Prijavljeni <span></span></button>
+            <button type="button" data-tab="waiting">Brez odgovora <span></span></button>
+            <button type="button" data-tab="media">S sliko ali povezavo <span></span></button>
           </div>
           <div class="list-tools-right">
-            <input class="text-input" type="search" id="commentSearch" placeholder="Išči po besedilu, imenu ali članku" aria-label="Išči komentarje" />
+            <input class="text-input" type="search" id="talkSearch" placeholder="Išči komentarje" aria-label="Išči komentarje" />
           </div>
         </div>
-        <button type="button" class="notice hidden" id="purgeOrphans"></button>
-        <div class="threads" id="adminComments"></div>
-        <div class="empty hidden" id="adminCommentsEmpty">Ni komentarjev, ki bi ustrezali izbiri.</div>
+        <button type="button" class="notice hidden" id="talkOrphans"></button>
+        <div class="threads" id="talkList"></div>
+        <div class="empty hidden" id="talkEmpty"></div>
+        <div class="more"><button type="button" class="btn btn-small hidden" id="talkMore">Pokaži več</button></div>
       </section>
 
-      <!-- Uporabniki -->
+      <!-- Bralci -->
       <section class="view" data-view="uporabniki">
         <div class="list-tools">
-          <div class="tabs" id="userSort" role="tablist" aria-label="Razvrsti uporabnike">
-            <button type="button" class="seg is-active" data-usort="recent">Nazadnje dejavni</button>
-            <button type="button" class="seg" data-usort="active">Največ komentarjev</button>
-            <button type="button" class="seg" data-usort="media">Največ slik in povezav</button>
+          <div class="tabs" id="peopleTabs" role="group" aria-label="Razvrsti bralce">
+            <button type="button" data-tab="recent">Nazadnje dejavni</button>
+            <button type="button" data-tab="active">Največ komentarjev</button>
+            <button type="button" data-tab="staff">Pomočniki <span></span></button>
+            <button type="button" data-tab="banned">Blokirani <span></span></button>
           </div>
           <div class="list-tools-right">
-            <input class="text-input" type="search" id="userSearch" placeholder="Išči po imenu ali e-pošti" aria-label="Išči uporabnike" />
+            <input class="text-input" type="search" id="peopleSearch" placeholder="Išči bralce" aria-label="Išči bralce" />
           </div>
         </div>
-        <ul class="people" id="usersList"></ul>
-        <div class="empty hidden" id="usersListEmpty">Še ni registriranih bralcev. Pojavijo se, ko kdo ustvari račun ali komentira.</div>
+        <ul class="people" id="peopleList"></ul>
+        <div class="empty hidden" id="peopleEmpty"></div>
+        <div class="more"><button type="button" class="btn btn-small hidden" id="peopleMore">Pokaži več</button></div>
       </section>
 
-      <!-- Mediji -->
+      <!-- Slike -->
       <section class="view" data-view="mediji">
         <div class="list-tools">
-          <p class="list-intro">Slike iz člankov in tiste, ki jih naložiš sem. Klik na sliko odpre nov članek z njo kot naslovno sliko.</p>
+          <div class="tabs" id="mediaTabs" role="group" aria-label="Vrsta slik">
+            <button type="button" data-tab="library">Knjižnica</button>
+            <button type="button" data-tab="articles">Iz člankov</button>
+          </div>
           <div class="list-tools-right">
-            <label class="btn btn-small" for="mediaUpload"><span data-ico="plus"></span>Naloži slike</label>
-            <input type="file" id="mediaUpload" accept="image/*" multiple hidden />
+            <button type="button" class="btn btn-small" id="mediaUpload"><span data-ico="upload"></span>Naloži slike</button>
+            <input type="file" id="mediaFile" accept="image/*" multiple hidden />
           </div>
         </div>
         <div class="media-grid" id="mediaGrid"></div>
-        <div class="empty hidden" id="mediaEmpty">Knjižnica je prazna. Slike se pojavijo, ko jih dodaš v članke ali naložiš tukaj.</div>
+        <div class="empty hidden" id="mediaEmpty"></div>
+        <div class="more"><button type="button" class="btn btn-small hidden" id="mediaMore">Pokaži več</button></div>
       </section>
 
       <!-- Rubrike -->
       <section class="view" data-view="kategorije">
         <div class="narrow">
-          <p class="list-intro">Vrstni red velja za glavo in nogo strani. S stikalom »V glavi« izbereš, katere rubrike so v navigaciji na vrhu; skrite ostanejo v nogi, pri člankih in v arhivu. Preimenovanje in brisanje se preneseta na vse članke.</p>
+          <p class="list-intro">Vrstni red velja za glavo in nogo strani. Rubrika, ki je ni v glavi, ostane v nogi, pri člankih in v arhivu. Novo ime in brisanje veljata tudi za vse članke.</p>
           <ul class="cat-list" id="catList"></ul>
           <form class="cat-form" id="catForm">
             <label class="sr-only" for="catName">Nova rubrika</label>
@@ -365,131 +415,209 @@
       <!-- Statistika -->
       <section class="view" data-view="statistika">
         <div class="list-tools">
-          <div class="tabs" id="statRange" role="tablist" aria-label="Obdobje">
-            <button type="button" class="seg" data-range="7">7 dni</button>
-            <button type="button" class="seg is-active" data-range="30">30 dni</button>
-            <button type="button" class="seg" data-range="90">90 dni</button>
+          <div class="tabs" id="statTabs" role="group" aria-label="Obdobje">
+            <button type="button" data-tab="7">7 dni</button>
+            <button type="button" data-tab="30">30 dni</button>
+            <button type="button" data-tab="90">90 dni</button>
+            <button type="button" data-tab="365">Leto</button>
+            <button type="button" data-tab="all">Od začetka</button>
           </div>
-          <p class="stats-total" id="statTotal"></p>
         </div>
+        <div class="figures figures-3" id="statFigures"></div>
         <section class="panel">
           <div class="chart" id="statChart"></div>
         </section>
         <section class="panel">
-          <header class="panel-head"><h3>Najbolj brani članki</h3></header>
+          <header class="panel-head"><h3>Najbolj brani članki od začetka</h3></header>
           <ol class="top-list" id="statTop"></ol>
+          <div class="more more-in"><button type="button" class="btn btn-small hidden" id="statMore">Pokaži več</button></div>
         </section>
-        <p class="side-note">Šteje se en ogled na članek na obisk. Tvoji ogledi, ko si prijavljen kot urednik, se ne štejejo.</p>
+        <p class="side-note">Šteje se en ogled članka na obisk. Ogledi uredništva se ne štejejo.</p>
       </section>
 
       <!-- Nastavitve -->
       <section class="view" data-view="nastavitve">
-        <div class="narrow settings">
+        <div class="narrow settings" id="settings">
           <section class="panel">
-            <header class="panel-head"><h3>Podpis pod članki</h3></header>
-            <form class="profile-form" id="profileForm">
+            <header class="panel-head"><h3>Podpis urednika</h3></header>
+            <form class="profile-form" id="profileForm" autocomplete="off">
               <div class="profile-photo">
-                <img id="profileAvatar" src="assets/brand/favicon-96.png" alt="" width="88" height="88" />
-                <label class="btn btn-small" for="profilePhoto">Zamenjaj fotografijo</label>
-                <input type="file" id="profilePhoto" accept="image/*" hidden />
+                <img id="setAvatar" src="/assets/brand/favicon-96.png" alt="" width="88" height="88" />
+                <button type="button" class="btn btn-small" id="setPhoto">Zamenjaj</button>
+                <input type="file" id="setPhotoFile" accept="image/*" hidden />
               </div>
               <div class="profile-fields">
-                <div class="form-field">
-                  <label for="setName">Ime</label>
-                  <input class="text-input" id="setName" maxlength="60" />
-                </div>
-                <div class="form-field">
-                  <label for="setRole">Vloga</label>
-                  <input class="text-input" id="setRole" maxlength="40" placeholder="Urednik" />
-                </div>
-                <button class="btn btn-primary btn-small" type="submit">Shrani podpis</button>
+                <div class="form-field"><label for="setName">Ime</label><input class="text-input" id="setName" maxlength="60" /></div>
+                <div class="form-field"><label for="setRole">Vloga</label><input class="text-input" id="setRole" maxlength="40" placeholder="Urednik" /></div>
+                <button class="btn btn-small" type="submit">Shrani podpis</button>
               </div>
             </form>
           </section>
 
+          <form class="settings-form" id="settingsForm" novalidate autocomplete="off">
+            <section class="panel">
+              <header class="panel-head"><h3>Obvestilo na vrhu strani</h3></header>
+              <div class="panel-body fields">
+                <div class="form-field"><label for="setNotice">Besedilo</label><input class="text-input" id="setNotice" maxlength="200" placeholder="Prazno: obvestila ni" /></div>
+                <div class="field-pair">
+                  <div class="form-field"><label for="setNoticeUrl">Povezava »Več« (neobvezno)</label><input class="text-input" type="url" id="setNoticeUrl" placeholder="https://…" /></div>
+                  <div class="form-field"><label for="setNoticeUntil">Prikazuj do (neobvezno)</label><input class="text-input" type="datetime-local" id="setNoticeUntil" /></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <header class="panel-head"><h3>Komentarji</h3></header>
+              <div class="panel-body fields">
+                <div class="choices" role="radiogroup" aria-label="Kdo lahko komentira">
+                  <label class="choice"><input type="radio" name="setComments" value="open" /><span><b>Odprti</b>Komentar prijavljenega bralca je takoj viden.</span></label>
+                  <label class="choice"><input type="radio" name="setComments" value="review" /><span><b>S potrditvijo</b>Komentar je viden, ko ga potrdiš.</span></label>
+                  <label class="choice"><input type="radio" name="setComments" value="closed" /><span><b>Zaprti</b>Novih komentarjev ni, stari ostanejo.</span></label>
+                </div>
+                <div class="form-field"><label for="setClose">Pri starejših člankih</label>
+                  <select class="text-input select" id="setClose">
+                    <option value="0">Komentarji ostanejo odprti</option>
+                    <option value="30">Zapri po 30 dneh</option>
+                    <option value="90">Zapri po 90 dneh</option>
+                    <option value="180">Zapri po pol leta</option>
+                    <option value="365">Zapri po enem letu</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <header class="panel-head"><h3>Stran O strani</h3></header>
+              <div class="panel-body fields">
+                <div class="form-field"><label for="setLead">Uvodni stavek</label><textarea class="text-input" id="setLead" rows="2" maxlength="300" placeholder="Prazno: ostane sedanje besedilo"></textarea></div>
+                <div class="form-field"><label for="setAbout">Besedilo (prazna vrstica začne nov odstavek)</label><textarea class="text-input" id="setAbout" rows="6" maxlength="6000" placeholder="Prazno: ostane sedanje besedilo"></textarea></div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <header class="panel-head"><h3>Stik in družbena omrežja</h3></header>
+              <div class="panel-body fields">
+                <div class="form-field"><label for="setEmail">E-pošta za bralce</label><input class="text-input" type="email" id="setEmail" maxlength="120" /></div>
+                <div class="link-rows" id="setLinks"></div>
+                <button type="button" class="link-btn" id="setLinkAdd">Dodaj povezavo</button>
+              </div>
+            </section>
+
+            <section class="panel">
+              <header class="panel-head"><h3>Nebo nocoj</h3></header>
+              <div class="panel-body fields">
+                <label class="check"><input type="checkbox" id="setNebo" /><span>Pokaži stran Nebo nocoj in njen povzetek na naslovnici</span></label>
+              </div>
+            </section>
+            <div class="save-bar hidden" id="settingsBar"><span>Nastavitve še niso shranjene.</span><button type="button" class="btn btn-ghost btn-small" id="settingsReset">Razveljavi</button><button type="submit" class="btn btn-primary btn-small">Shrani nastavitve</button></div>
+          </form>
+
           <section class="panel">
-            <header class="panel-head"><h3>Shramba</h3></header>
-            <div class="panel-body">
-              <p class="cloud-status" id="cloudStatus"></p>
-              <p class="side-note">Članki, komentarji in rubrike so v Firebase Realtime Database, kopija pa tudi v tem brskalniku.</p>
-              <button type="button" class="btn btn-small" id="exportBtn"><span data-ico="download"></span>Prenesi varnostno kopijo člankov</button>
+            <header class="panel-head"><h3>Varnostna kopija</h3></header>
+            <div class="panel-body fields">
+              <p class="side-note" id="backupNote"></p>
+              <div class="button-row">
+                <button type="button" class="btn btn-small" id="backupBtn"><span data-ico="download"></span>Prenesi kopijo</button>
+                <button type="button" class="btn btn-small btn-ghost" id="importBtn"><span data-ico="upload"></span>Obnovi iz kopije</button>
+                <input type="file" id="importFile" accept="application/json,.json" hidden />
+              </div>
             </div>
+          </section>
+
+          <section class="panel">
+            <header class="panel-head"><h3>Stanje</h3><button type="button" class="link-btn" id="healthRun">Preveri znova</button></header>
+            <ul class="health" id="healthList"></ul>
           </section>
         </div>
       </section>
-    </div>
-
-    <!-- Predal uporabnika -->
-    <aside class="drawer hidden" id="userDrawer" aria-hidden="true" aria-label="Profil uporabnika">
-      <div class="drawer-inner" id="userDrawerInner"></div>
-    </aside>
+    </main>
   </div>
 
-  <!-- Predogled članka -->
-  <div class="overlay hidden" id="previewModal" role="dialog" aria-modal="true" aria-label="Predogled članka">
-    <div class="preview">
-      <div class="preview-bar">
-        <span>Predogled: tako bo članek videti na strani</span>
-        <button type="button" class="icon-btn" data-close aria-label="Zapri predogled"><span data-ico="close"></span></button>
-      </div>
-      <article class="preview-page" id="previewBody"></article>
-    </div>
-  </div>
-
-  <!-- Izbira slike iz knjižnice -->
-  <div class="overlay hidden" id="mediaPicker" role="dialog" aria-modal="true" aria-labelledby="mediaPickerTitle">
-    <div class="sheet">
-      <div class="sheet-head">
-        <h2 id="mediaPickerTitle">Izberi sliko</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Zapri"><span data-ico="close"></span></button>
-      </div>
-      <div class="media-grid is-picker" id="mediaPickerGrid"></div>
-    </div>
-  </div>
-
-  <!-- Povezava ali slika s povezave -->
-  <div class="overlay hidden" id="linkModal" role="dialog" aria-modal="true" aria-labelledby="linkModalTitle">
-    <form class="sheet sheet-small" id="linkForm" novalidate>
-      <div class="sheet-head">
-        <h2 id="linkModalTitle">Dodaj povezavo</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Zapri"><span data-ico="close"></span></button>
-      </div>
-      <label class="field-label" for="linkUrl">Naslov (URL)</label>
-      <input class="text-input" type="url" id="linkUrl" placeholder="https://" />
-      <p class="form-error hidden" id="linkError" role="alert"></p>
+  <!-- ===== Okna ===== -->
+  <dialog class="sheet sheet-small" id="askDialog" aria-labelledby="askTitle" aria-describedby="askText">
+    <form method="dialog">
+      <h2 id="askTitle"></h2>
+      <p class="sheet-text" id="askText"></p>
       <div class="sheet-actions">
-        <button type="button" class="btn btn-ghost btn-small" id="linkRemove">Odstrani povezavo</button>
-        <button type="submit" class="btn btn-primary btn-small" id="linkSubmit">Vstavi</button>
+        <button class="btn btn-ghost btn-small" value="no" id="askNo"></button>
+        <button class="btn btn-small" value="yes" id="askYes"></button>
       </div>
     </form>
-  </div>
+  </dialog>
 
-  <!-- Hitri skoki (Ctrl+K) -->
-  <div class="overlay overlay-top hidden" id="palette" role="dialog" aria-modal="true" aria-label="Hitri skoki">
-    <div class="palette">
-      <input class="palette-input" id="paletteInput" placeholder="Poišči članek ali razdelek" autocomplete="off" aria-controls="paletteList" />
-      <ul class="palette-list" id="paletteList" role="listbox"></ul>
+  <dialog class="sheet sheet-small" id="urlDialog" aria-labelledby="urlTitle">
+    <form id="urlForm" novalidate autocomplete="off">
+      <div class="sheet-head"><h2 id="urlTitle"></h2><button type="button" class="icon-btn" data-close aria-label="Zapri"><span data-ico="close"></span></button></div>
+      <label class="field-label" for="urlInput" id="urlLabel"></label>
+      <input class="text-input" id="urlInput" inputmode="url" />
+      <ul class="url-own" id="urlOwn" aria-label="Lastni članki"></ul>
+      <p class="form-error hidden" id="urlError" role="alert"></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-danger-ghost btn-small hidden" id="urlRemove">Odstrani povezavo</button>
+        <button type="submit" class="btn btn-primary btn-small" id="urlSubmit"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="sheet sheet-wide" id="pickerDialog" tabindex="-1" autofocus aria-labelledby="pickerTitle">
+    <div class="sheet-head"><h2 id="pickerTitle">Izberi sliko</h2><button type="button" class="icon-btn" data-close aria-label="Zapri"><span data-ico="close"></span></button></div>
+    <div class="tabs" id="pickerTabs" role="group" aria-label="Vrsta slik">
+      <button type="button" data-tab="library">Knjižnica</button>
+      <button type="button" data-tab="articles">Iz člankov</button>
     </div>
-  </div>
+    <div class="media-grid is-picker" id="pickerGrid"></div>
+    <div class="empty hidden" id="pickerEmpty"></div>
+    <div class="more"><button type="button" class="btn btn-small hidden" id="pickerMore">Pokaži več</button></div>
+  </dialog>
 
-  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <dialog class="sheet" id="mediaDialog" tabindex="-1" autofocus aria-label="Slika"><div id="mediaBody"></div></dialog>
 
-  <script src="firebase-config.js?v=77c298e76a"></script>
+  <dialog class="preview" id="previewDialog" tabindex="-1" autofocus aria-label="Predogled članka">
+    <div class="preview-bar">
+      <div class="segmented" id="previewSize" role="group" aria-label="Širina predogleda">
+        <button type="button" data-size="wide" class="is-on"><span data-ico="desktop"></span><span class="btn-label">Računalnik</span></button>
+        <button type="button" data-size="phone"><span data-ico="phone"></span><span class="btn-label">Telefon</span></button>
+      </div>
+      <button type="button" class="icon-btn" data-close aria-label="Zapri predogled"><span data-ico="close"></span></button>
+    </div>
+    <div class="preview-stage" id="previewStage"></div>
+  </dialog>
+
+  <dialog class="drawer" id="personDialog" tabindex="-1" autofocus aria-label="Bralec"><div id="personBody"></div></dialog>
+
+  <dialog class="sheet sheet-small" id="importDialog" aria-labelledby="importTitle">
+    <form method="dialog" id="importForm">
+      <h2 id="importTitle">Obnovi iz kopije</h2>
+      <p class="sheet-text" id="importText"></p>
+      <div class="fields" id="importParts"></div>
+      <label class="check check-apart"><input type="checkbox" id="importOver" /><span>Prepiši tudi zapise, ki že obstajajo</span></label>
+      <div class="sheet-actions">
+        <button class="btn btn-ghost btn-small" value="no">Prekliči</button>
+        <button class="btn btn-primary btn-small" value="yes">Obnovi</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="palette" id="palette" aria-label="Hitri skoki">
+    <input class="palette-input" id="paletteInput" placeholder="Poišči članek ali razdelek" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-label="Poišči članek ali razdelek" />
+    <ul class="palette-list" id="paletteList" role="listbox" aria-label="Zadetki"></ul>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" popover="manual"></div>
+
+  <script src="/firebase-config.js?v=77c298e76a"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
-  <script>
-    (function () {
-      const c = window.FIREBASE_CONFIG || {};
-      if (c.apiKey && window.firebase) {
-        try { firebase.initializeApp(c); } catch (e) { /* already */ }
-      }
-    })();
-  </script>
-  <script src="firebase.js?v=3508f2fdbb"></script>
-  <script src="editor.js?v=99e327f68f"></script>
-  <script src="auth.js?v=fd1384cc1c"></script>
-  <script src="icons.js?v=e465b404df"></script>
-  <script src="app.js?v=c9d268470a"></script>
-  <script src="admin.js?v=188f4cdb75"></script>
+  <script src="/shared.js?v=fc16eb623c"></script>
+  <script src="/firebase.js?v=7edbb7cc7f"></script>
+  <script src="/slike.js?v=11e9bb82b7"></script>
+  <script src="/editor.js?v=c0adbe0dd6"></script>
+  <script src="/auth.js?v=dfcbf931c3"></script>
+  <script src="/icons.js?v=db6ff4d585"></script>
+  <script src="/app.js?v=7cb7764a15"></script>
+  <script src="/admin.js?v=e39d0c4d21"></script>
+  <script src="/admin-clanek.js?v=358587062d"></script>
+  <script src="/admin-skupnost.js?v=fff3d88a38"></script>
+  <script src="/admin-nastavitve.js?v=76a5034e32"></script>
 </body>
 </html>

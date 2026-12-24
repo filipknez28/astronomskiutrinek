@@ -10,7 +10,7 @@ const crypto = require("crypto");
 
 const ROOT = path.join(__dirname, "..");
 const PAGES = fs.readdirSync(ROOT).filter((f) => f.endsWith(".html"));
-const REF = /(\s(?:href|src)=")((?:css\/)?[\w.-]+\.(?:css|js))(?:\?v=[\w-]*)?(")/g;
+const REF = /(\s(?:href|src)=")(\/?(?:css\/)?[\w.-]+\.(?:css|js))(?:\?v=[\w-]*)?(")/g;
 
 const hashCache = {};
 function hashOf(rel) {

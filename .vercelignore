@@ -1,0 +1,11 @@
+# Za delo na strani, ne za obiskovalce
+README.md
+test-flow.js
+scripts
+
+# Izvirnik logotipa ter znaki in ikone iz prejšnje podobe (v rabi so tisti v assets/brand)
+assets/brand/src
+assets/brand/mark-mono.svg
+assets/mark.png
+assets/logo-clean.png
+assets/favicon-*.png

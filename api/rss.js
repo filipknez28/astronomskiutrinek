@@ -14,7 +14,7 @@ function feed(articles) {
       <link>${seo.esc(link)}</link>
       <guid isPermaLink="false">${seo.esc(a.id)}</guid>
       <pubDate>${rfc822(seo.publishedIso(a))}</pubDate>
-      <dc:creator>${seo.esc(a.author || seo.DEFAULT_AUTHOR)}</dc:creator>
+      <dc:creator>${seo.esc(a.author || seo.DEFAULT_PROFILE.name)}</dc:creator>
 ${seo.catsOf(a).map((c) => `      <category>${seo.esc(c)}</category>`).join("\n")}
       <description>${seo.esc(seo.description(a, 400))}</description>
       <media:content url="${seo.esc(seo.imageUrl(a))}" medium="image" />
@@ -40,16 +40,17 @@ ${articles[0] ? `    <lastBuildDate>${rfc822(seo.modifiedIso(articles[0]))}</las
 }
 
 module.exports = async function handler(req, res) {
-  let articles = [];
-  try {
-    const now = Date.now();
-    articles = (await seo.loadArticles())
-      .filter((a) => seo.isPublic(a, now))
-      .sort((a, b) => seo.sortTime(b) - seo.sortTime(a));
-  } catch (e) { articles = []; }
+  let articles;
+  try { articles = await seo.loadArticles(Date.now()); }
+  catch (e) {
+    // Praznega vira ne shranimo: bralniki naj raje poskusijo pozneje.
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Retry-After", "300");
+    return res.status(503).send("Baza trenutno ne odgovori.");
+  }
   res.setHeader("Content-Type", "application/rss+xml; charset=utf-8");
   res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=86400");
-  res.status(200).send(feed(articles));
+  return res.status(200).send(feed(articles));
 };
 
 module.exports.feed = feed;

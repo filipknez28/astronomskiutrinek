@@ -4,7 +4,7 @@
   const cfg = window.FIREBASE_CONFIG || {};
   const id = cfg.measurementId;
   if (!id || id.indexOf("G-") !== 0) return;
-  if (location.protocol === "file:") return;
+  if (location.protocol === "file:" || /[?&]predogled=1/.test(location.search)) return;
 
   let loaded = false;
   function load() {
