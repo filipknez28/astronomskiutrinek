@@ -238,7 +238,7 @@ a.figure:hover b { color: var(--accent); }
 .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--radius); }
 .bulk span { margin-right: auto; font-size: .9rem; font-weight: 600; }
 
-.table-wrap { border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
+.table-wrap { position: relative; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: auto hidden; background: var(--surface); }
 .table { width: 100%; border-collapse: collapse; }
 .table th { padding: 11px 12px; text-align: left; color: var(--muted); font-size: .8rem; font-weight: 600; background: #0b1020; border-bottom: 1px solid var(--line); }
 .table th button { padding: 0; font: inherit; background: none; border: 0; }
@@ -345,7 +345,7 @@ body.is-editing .topbar { display: none; }
 .ed-context .text-input { flex: 1 1 260px; padding: 6px 10px; font-size: .84rem; }
 
 .editor-side { background: var(--deep); border-left: 1px solid var(--line); }
-.side-block { display: grid; gap: 12px; padding: 20px 22px; border-bottom: 1px solid var(--line); }
+.side-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px 22px; border-bottom: 1px solid var(--line); }
 .side-block:last-child { border-bottom: 0; }
 .side-block h3 { font-family: var(--font-sans); font-size: .82rem; font-weight: 600; letter-spacing: 0; color: var(--muted); }
 .side-block .text-input { padding: 9px 11px; font-size: .88rem; }
@@ -362,9 +362,9 @@ body.is-editing .topbar { display: none; }
 .cat-check:hover span { color: var(--ink); }
 .cat-check input:checked + span { color: var(--accent); border-color: rgba(255, 180, 84, .55); background: var(--accent-soft); }
 .cat-check input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-.cover-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cover-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: 6px; }
 .cover-actions .btn { padding: 8px 4px; font-size: .8rem; }
-.crop { display: grid; gap: 8px; }
+.crop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .crop-stage { aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--radius); background: var(--surface); cursor: grab; touch-action: none; }
 .crop-stage:active { cursor: grabbing; }
 .crop-stage img { width: 100%; height: 100%; object-fit: cover; user-select: none; pointer-events: none; }

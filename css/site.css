@@ -219,10 +219,10 @@
 .byline .nav-initial { background: var(--accent-soft); font-size: 1.1rem; }
 .byline strong { display: block; font-size: 0.95rem; }
 .byline span { font-size: 0.84rem; color: var(--muted); }
-.share { display: flex; align-items: center; gap: 8px; }
+.share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .share-label { font-size: 0.84rem; color: var(--muted); margin-right: 4px; }
 .share a, .share button {
-  display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 4px 12px; white-space: nowrap;
   font-size: 0.78rem; font-weight: 600; color: var(--ink-2);
   background: transparent; border: 1px solid var(--line-strong); border-radius: var(--radius);
   transition: border-color 0.15s var(--ease), color 0.15s var(--ease);
@@ -529,6 +529,11 @@
 .site-header.is-compact .nav-user span { display: none; }
 .site-header.is-compact .auth-slot > a.nav-user { padding: 3px; }
 .site-header.is-compact .nav-auth-link.is-user { display: inline; }
+/* Premalo prostora za ime strani (ozek telefon, povečana pisava): prijava se umakne v meni, ime gre po potrebi v dve vrstici */
+.site-header.is-tight .auth-slot > a:not(.nav-user) { display: none; }
+.site-header.is-tight .nav-auth-link { display: inline; }
+.site-header.is-tight .brand-name { white-space: normal; line-height: 1.05; }
+.site-header.is-tight .masthead { padding-top: 4px; padding-bottom: 4px; }
 
 @media (max-width: 860px) {
   #feedSection, #feed { scroll-margin-top: calc(var(--header) + 20px); }
@@ -575,11 +580,6 @@
 
 /* Najožji telefoni: na koncu, da jih širša pravila ne povozijo */
 @media (max-width: 380px) {
-  /* Najožji telefoni: prijava se umakne v meni, prijavljen bralec vidi le svojo sliko */
-  .auth-slot > a:not(.nav-user) { display: none; }
-  .nav-user span { display: none; }
-  .auth-slot > a.nav-user { padding: 3px; }
-  .site-header.is-compact .nav-auth-link { display: inline; }
   .brand { gap: 10px; }
 }
 @media (max-width: 340px) {
@@ -682,10 +682,10 @@
 .legal-table tr:last-child td { border-bottom: 0; }
 .legal-table th { font-weight: 600; font-size: 0.8rem; color: var(--muted); background: var(--surface); }
 .legal-table td { color: var(--ink-2); line-height: 1.5; }
-.legal-table td:first-child { color: var(--ink); white-space: nowrap; }
-.legal-table code { font-size: 0.82rem; color: var(--ink); background: var(--surface-2); padding: 2px 6px; border-radius: var(--radius-sm); }
+.legal-table td:first-child { color: var(--ink); }
+.legal-table code { font-size: 0.82rem; color: var(--ink); background: var(--surface-2); padding: 2px 6px; border-radius: var(--radius-sm); white-space: nowrap; }
 @media (max-width: 900px) {
-  .legal-layout { grid-template-columns: 1fr; gap: 32px; }
+  .legal-layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .legal-toc { position: static; }
   .legal-toc ol { grid-template-columns: 1fr 1fr; column-gap: 16px; }
 }
@@ -697,7 +697,8 @@
   .legal-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
   .legal-table tr:last-child { border-bottom: 0; }
   .legal-table td { padding: 0; border: 0; }
-  .legal-table td:first-child { grid-column: 1 / -1; margin-bottom: 6px; white-space: normal; overflow-wrap: anywhere; }
+  .legal-table td:first-child { grid-column: 1 / -1; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .legal-table code { white-space: normal; }
   .legal-table td:last-child { color: var(--muted); text-align: right; }
   .composer-note { padding-left: 0; }
 }
@@ -831,6 +832,14 @@
   .missing-search .search-input { width: 100%; }
 }
 
+/* ===== Visok kontrast (Windows): brskalnik odstrani ozadja, zato črte in znaki dobijo sistemsko barvo ===== */
+@media (forced-colors: active) {
+  .lane-bar, .lane-name strong::before, .nav-toggle-bars::before, .nav-toggle-bars::after,
+  .site-header:not(.nav-open) .nav-toggle-bars { background: CanvasText !important; }
+  .lane-best { background: Canvas; }
+  .chip::after, .read-progress span { background: Highlight; }
+}
+
 /* ===== Tisk: črno na belem, brez menijev in komentarjev ===== */
 @media print {
   @page { margin: 18mm 16mm; }
@@ -843,6 +852,7 @@
   body { font-size: 11pt; }
   .site-header, .site-footer, .site-notice, .skip-link, .read-progress, .story-top, .share, .comments, .related,
   .consent, .video-box, .sky-controls, .event-night, .event-more, .feed-more, .legal-toc, button { display: none !important; }
+  .legal-inline-btn { display: inline !important; color: inherit; text-decoration: none; }
   .container, .story-head, .story-body, .story-hero { max-width: none; padding-left: 0; padding-right: 0; }
   .story-page, .sky-page { padding: 0; }
   .story-head { padding-top: 0; }

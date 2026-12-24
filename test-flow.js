@@ -295,6 +295,9 @@ const tests = {
     const menu = () => b.$(".site-header").classList.contains("nav-open") && b.d.body.classList.contains("nav-lock") && b.$(".nav-toggle").getAttribute("aria-expanded") === "true";
     b.click(".nav-toggle"); const opened = menu(); b.key("body", "Escape");
     check("meni na telefonu se odpre, Esc ga zapre", opened && !menu() && b.d.activeElement === b.$(".nav-toggle"));
+    const wide = b.w.innerWidth, tight = (text) => { Object.defineProperty(b.$(".brand"), "scrollWidth", { value: text, configurable: true }); b.w.fitHeader(); return b.$(".site-header").classList.contains("is-tight"); };
+    b.w.innerWidth = 390; const crowded = tight(300), roomy = tight(0); b.w.innerWidth = wide; b.w.fitHeader();
+    check("ozka glava prijavo umakne v meni, široka jo vrne", crowded && !roomy);
     // drugi obisk: vsebina iz shrambe, še preden odgovori strežnik
     b.close(); b.deny = /podatki|baza/;
     await b.open("/");

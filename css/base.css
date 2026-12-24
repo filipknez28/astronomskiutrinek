@@ -59,7 +59,7 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
 
 /* ===== Obrazci ===== */
 .text-input {
-  width: 100%;
+  width: 100%; min-width: 0;
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);

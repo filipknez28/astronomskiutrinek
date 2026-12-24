@@ -182,10 +182,13 @@ function fitHeader() {
   if (!header || !chips || header.classList.contains("nav-open")) return;
   const w = window.innerWidth || document.documentElement.clientWidth || 1440;
   const tries = w <= 860 ? ["is-compact"] : w <= 1180 ? ["is-stacked", "is-compact"] : HEADER_MODES;
+  header.classList.remove("is-tight");
   for (const mode of tries) {
     HEADER_MODES.forEach((m) => header.classList.toggle(m, m === mode));
-    if (mode === "is-compact" || chips.scrollWidth <= chips.clientWidth + 1) return;
+    if (mode !== "is-compact" && chips.scrollWidth <= chips.clientWidth + 1) return;
   }
+  const brand = header.querySelector(".brand");
+  header.classList.toggle("is-tight", brand.scrollWidth > brand.clientWidth + 1);
 }
 let fitHeaderQueued = false;
 function queueFitHeader() {
