@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Povezavam na lastne sloge, skripte in favicone doda ?v=<odtis vsebine>.
+/* Povezavam na lastne sloge in skripte doda ?v=<odtis vsebine>.
    Ko se datoteka spremeni, se spremeni tudi povezava, zato brskalnik nikoli ne
    pomeša nove strani s starim slogom iz predpomnilnika.
    Uporaba:  node scripts/version-assets.js          (zapiše spremembe)
@@ -10,7 +10,7 @@ const crypto = require("crypto");
 
 const ROOT = path.join(__dirname, "..");
 const PAGES = fs.readdirSync(ROOT).filter((f) => f.endsWith(".html"));
-const REF = /(\s(?:href|src)=")((?:css\/)?[\w.-]+\.(?:css|js)|\/assets\/brand\/[\w.-]+\.(?:png|svg))(?:\?v=[\w-]*)?(")/g;
+const REF = /(\s(?:href|src)=")((?:css\/)?[\w.-]+\.(?:css|js))(?:\?v=[\w-]*)?(")/g;
 
 const hashCache = {};
 function hashOf(rel) {

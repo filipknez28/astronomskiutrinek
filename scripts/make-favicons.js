@@ -38,6 +38,6 @@ function ico(pngs) {
     if (size >= 48) fs.writeFileSync(path.join(OUT, `favicon-${size}.png`), out[size]);
   }
   await browser.close();
-  fs.writeFileSync(path.join(ROOT, "favicon.ico"), ico([16, 32, 48, 96, 192].map((s) => ({ size: s, buf: out[s] }))));
+  fs.writeFileSync(path.join(ROOT, "favicon.ico"), ico([16, 32, 48].map((s) => ({ size: s, buf: out[s] }))));
   console.log("Favikoni so pripravljeni:", SIZES.filter((s) => s >= 48).map((s) => `favicon-${s}.png`).join(", "), "+ favicon.ico");
 })();
