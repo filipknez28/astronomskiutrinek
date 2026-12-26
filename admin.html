@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#06080f" />
+  <meta name="theme-color" content="#0c1830" />
   <title>Uredništvo — Astronomski Utrinek</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -11,12 +11,13 @@
   <link rel="icon" href="/assets/brand/favicon-96.png" sizes="96x96" type="image/png" />
   <link rel="apple-touch-icon" href="/assets/brand/favicon-180.png" />
   <link rel="preload" href="/assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="/assets/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="/css/fonts.css?v=8dbde8bd15" />
-  <link rel="stylesheet" href="/css/tokens.css?v=8556ba0df8" />
-  <link rel="stylesheet" href="/css/base.css?v=9d730c6aaf" />
+  <link rel="preload" href="/assets/fonts/SchibstedGrotesk.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/SchibstedGrotesk-Ext.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/fonts.css?v=392588f120" />
+  <link rel="stylesheet" href="/css/tokens.css?v=246921e70a" />
+  <link rel="stylesheet" href="/css/base.css?v=9ebc2f8a72" />
   <link rel="stylesheet" href="/css/besedilo.css?v=530e10ed41" />
-  <link rel="stylesheet" href="/css/admin.css?v=ae6baa8e2d" />
+  <link rel="stylesheet" href="/css/admin.css?v=0e79e5d51e" />
 </head>
 <body data-page="admin">
 
@@ -518,7 +519,8 @@
               <p class="side-note" id="backupNote"></p>
               <div class="button-row">
                 <button type="button" class="btn btn-small" id="backupBtn"><span data-ico="download"></span>Prenesi kopijo</button>
-                <button type="button" class="btn btn-small btn-ghost" id="importBtn"><span data-ico="upload"></span>Obnovi iz kopije</button>
+                <button type="button" class="btn btn-small btn-ghost" id="importBtn"><span data-ico="upload"></span>Obnovi iz datoteke</button>
+                <button type="button" class="btn btn-small btn-ghost" id="autoBtn"><span data-ico="upload"></span>Obnovi iz samodejne kopije</button>
                 <input type="file" id="importFile" accept="application/json,.json" hidden />
               </div>
             </div>
@@ -605,19 +607,19 @@
 
   <div class="toast" id="toast" role="status" popover="manual"></div>
 
-  <script src="/firebase-config.js?v=77c298e76a"></script>
+  <script src="/firebase-config.js?v=5dfac6d05e"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
-  <script src="/shared.js?v=2c9e512e70"></script>
+  <script src="/shared.js?v=03ff3290fa"></script>
   <script src="/firebase.js?v=7edbb7cc7f"></script>
-  <script src="/slike.js?v=11e9bb82b7"></script>
+  <script src="/slike.js?v=024359b13f"></script>
   <script src="/editor.js?v=c0adbe0dd6"></script>
   <script src="/auth.js?v=bb6a8cc2e0"></script>
   <script src="/icons.js?v=db6ff4d585"></script>
-  <script src="/app.js?v=f0a77b2127"></script>
-  <script src="/admin.js?v=e39d0c4d21"></script>
+  <script src="/app.js?v=94bd997e43"></script>
+  <script src="/admin.js?v=808a8c4a35"></script>
   <script src="/admin-clanek.js?v=358587062d"></script>
   <script src="/admin-skupnost.js?v=fff3d88a38"></script>
-  <script src="/admin-nastavitve.js?v=76a5034e32"></script>
+  <script src="/admin-nastavitve.js?v=398cd519f6"></script>
 </body>
 </html>

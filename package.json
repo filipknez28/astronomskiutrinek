@@ -10,7 +10,8 @@
     "test:rules": "node scripts/test-rules.js",
     "shell": "node scripts/sync-shell.js && node scripts/version-assets.js",
     "shell:check": "node scripts/sync-shell.js --check && node scripts/version-assets.js --check",
-    "favicons": "node scripts/make-favicons.js"
+    "favicons": "node scripts/make-favicons.js",
+    "share": "node scripts/make-share.js"
   },
   "keywords": [
     "astronomija",

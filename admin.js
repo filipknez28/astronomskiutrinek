@@ -260,7 +260,7 @@ async function boot() {
   desk.ready = true;
   openRoute();
   paintNav();
-  loadRest().then(repaint);
+  Promise.all([loadRest(), loadWatch()]).then(repaint).then(adoptPictures);
   cleanUp();
 }
 /* Ko se vrneš v zavihek po daljšem času, osvežimo podatke (drug urednik, druga naprava). */

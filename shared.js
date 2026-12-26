@@ -9,7 +9,7 @@
   const SITE = "https://astronomskiutrinek.top";
   const SITE_NAME = "Astronomski Utrinek";
   const ZONE = "Europe/Ljubljana";
-  const HERO = "/assets/hero.jpg";
+  const HERO = "/assets/deljenje.jpg"; // slika ob deljenju, če je članek nima
   const OFFICIAL_ID = "official-utrednistvo"; // avtor uradnih odgovorov uredništva
   const FACE = "/assets/brand/favicon-96.png"; // obraz ob komentarju, če bralec svojega nima
 

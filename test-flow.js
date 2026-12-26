@@ -270,6 +270,38 @@ const tests = {
     check("strani, ki je ni", (await fetch(BASE + "/nikjer")).status === 404);
   },
 
+  async "Zvezdna karta in samodejna kopija"() {
+    const K = require("./karta.js"), N = require("./nebo.js"), A = require("./assets/vendor/astronomy-2.1.19.min.js");
+    for (const day of ["2026-12-26T09:00:00Z", "2027-06-21T12:00:00Z", "2031-10-26T10:00:00Z"]) {
+      const c = N.brief(new Date(day)).chart, t = c.start, f = (t - c.set) / (c.rise - c.set), obs = new A.Observer(c.lat, c.lon, 300);
+      const off = [["Luna", "Moon"], ["Venera", "Venus"], ["Jupiter", "Jupiter"], ["Saturn", "Saturn"]].map(([name, body]) => {
+        const b = c.bodies.find((x) => x.name === name), turn = ((b.to[0] - b.from[0] + 540) % 360) - 180;
+        const [alt, az] = K.altaz(b.from[0] + turn * f, b.from[1] + (b.to[1] - b.from[1]) * f, K.sidereal(t, c.lon), c.lat);
+        const e = A.Equator(body, new Date(t), obs, true, true), h = A.Horizon(new Date(t), obs, e.ra, e.dec, null);
+        return Math.hypot(alt - h.altitude, (((az - h.azimuth + 540) % 360) - 180) * Math.cos(alt * Math.PI / 180));
+      });
+      check("karta kaže Luno in planete na pravem mestu " + day.slice(0, 10), Math.max(...off) < 1.5, off);
+      check("karta se začne v noči ob polni uri ali petih minutah", t >= c.set && t <= c.rise && t % 300000 === 0);
+    }
+    const sky = JSON.parse(read("assets/zvezde-1.json"));
+    check("katalog zvezd", sky.zvezde.length / 4 > 1500 && sky.zvezde.every(Number.isFinite) && sky.imena.length > 14 && sky.ozvezdja.length > 50);
+
+    const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "kopija-")), { backup } = require("./scripts/nadzor.js"), db = BASE + "/__baza";
+    const all = await get("articles");
+    await base("PUT", "site/index", { "demo-001": { title: "x" }, "demo-002": { title: "x" } });
+    const one = await backup({ base: db }, dir, {}), saved = JSON.parse(fs.readFileSync(path.join(dir, "clanki/demo-001.json"), "utf8"));
+    check("kopija shrani cele članke", one.clanki.join() === "demo-001,demo-002" && saved.content === all["demo-001"].content);
+    check("brez sprememb kopija ostane enaka", !(await backup({ base: db }, dir, one)).changed);
+    await base("PUT", "site/index", { "demo-001": { title: "x" } });
+    const two = await backup({ base: db }, dir, one);
+    check("odstranjen članek ostane v kopiji 90 dni", !!two.odstranjeni["demo-002"] && fs.existsSync(path.join(dir, "clanki/demo-002.json")));
+    await backup({ base: db }, dir, { clanki: ["demo-001"], odstranjeni: { "demo-002": new Date(Date.now() - 91 * DAY).toISOString() } });
+    check("nato se izbriše tudi iz kopije", !fs.existsSync(path.join(dir, "clanki/demo-002.json")));
+    await base("DELETE", "site/index");
+    check("prazna baza stare kopije ne izbriše", (await backup({ base: db }, dir, two)).prazno && fs.existsSync(path.join(dir, "clanki/demo-001.json")));
+    fs.rmSync(dir, { recursive: true });
+  },
+
   /* Predstavitvena baza je zapisana kot stara prava: članki brez kazala. */
   async "Prvi vstop urednika uredi staro bazo"() {
     const before = await get("articles"), index = async () => Object.keys((await get("site/index")) || {}).length;
@@ -681,6 +713,11 @@ const tests = {
     const input = p.$("#importFile"); Object.defineProperty(input, "files", { configurable: true, value: [new p.w.File([JSON.stringify(copy)], "kopija.json", { type: "application/json" })] }); input.dispatchEvent(new p.w.Event("change", { bubbles: true }));
     await until(() => p.$("#importForm") && p.$("#importForm").closest("dialog").open); p.click('#importForm [value="yes"]');
     check("obnova vrne izbrisani članek", await until(async () => !!(await get("articles/demo-001")) && !!(await get("site/index/demo-001"))));
+    await base("DELETE", "articles/demo-002"); await base("DELETE", "site/index/demo-002");
+    await p.open("/admin#/nastavitve"); await until(() => p.seen("#autoBtn") && /Samodejni nadzor/.test(p.text("#healthList")));
+    check("stanje pove, da nadzor teče in do kdaj velja domena", /Stran, baza in prijava delajo/.test(p.text("#healthList")) && /Plačana je do/.test(p.text("#healthList")), p.text("#healthList"));
+    p.click("#autoBtn"); await until(() => p.$("#importForm").closest("dialog").open); p.click('#importForm [value="yes"]');
+    check("obnova iz samodejne kopije vrne članek", await until(async () => !!(await get("articles/demo-002")) && !!(await get("site/index/demo-002"))));
     check("obnova brez dovoljenja ne prepiše obstoječega", (await get("articles/demo-003/title")) === "Pokvarjeno");
     await route(p, "statistika"); await until(() => p.$("#statChart svg")); check("statistika nariše graf in seznam", !!p.$("#statChart svg") && p.$$("#statTop li").length >= 3, p.text("#viewTitle"));
     p.click("#logout"); check("odjava zapre uredništvo", await until(() => !p.seen("#app")));

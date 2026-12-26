@@ -1,7 +1,7 @@
 /* Slike iz naprave: pomanjšamo in stisnemo jih že v brskalniku, preden gredo v bazo.
    S tem odpadejo tudi skriti podatki fotografije (kraj, naprava). */
 window.AUPictures = (function () {
-  const NIGHT = "#06080f"; // podlaga za prosojne dele, ki jih JPEG ne zna
+  const NIGHT = "#0c1830"; // podlaga za prosojne dele, ki jih JPEG ne zna
 
   function read(file) {
     return new Promise((resolve, reject) => {
