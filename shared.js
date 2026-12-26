@@ -13,7 +13,7 @@
   const OFFICIAL_ID = "official-utrednistvo"; // avtor uradnih odgovorov uredništva
   const FACE = "/assets/brand/favicon-96.png"; // obraz ob komentarju, če bralec svojega nima
 
-  const DEFAULT_PROFILE = { name: "Filip Knez", role: "Urednik", avatar: "/assets/brand/urednik.png" };
+  const DEFAULT_PROFILE = { name: "Filip Knez", role: "Urednik", avatar: "/assets/brand/urednik-crna.png" };
   const OLD_LOGO = "1cjmcaj"; // odtis prejšnjega logotipa, ki je v bazi še shranjen kot slika urednika
   const DEFAULT_CATEGORIES = ["Vesolje", "Planeti", "Rakete", "Opazovanje", "Raziskave"];
   const DEFAULT_SETTINGS = {

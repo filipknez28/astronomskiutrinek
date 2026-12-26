@@ -60,7 +60,7 @@ function article(i, total) {
     image: !img ? "" : i % 3 === 0 ? inline(img) : "assets/" + img,
     imageX: 50, imageY: 50, imageZ: 1,
     category: t[1][0], categories: t[1], own: true,
-    author: EDITOR.name, authorImage: "assets/brand/urednik.png",
+    author: EDITOR.name, authorImage: "assets/brand/urednik-crna.png",
     status: "published", publishAt: "", date: day(i * 3 + 1), featured: total > 5 && i === 2,
     sourceUrl: i % 4 === 1 ? "https://www.nasa.gov/" : "", sourceLabel: i % 4 === 1 ? "NASA" : "",
     metaDescription: "", updatedAt: new Date(Date.now() - (i * 3 + 1) * DAY).toISOString()
@@ -75,7 +75,7 @@ const SINGLE = {
   content: "<p>26. septembra 2026 bomo na nočnem nebu s pomočjo pripomočkov, kot sta&nbsp;<span>daljnogled ali teleskop, lahko spremljali opozicijo Neptuna, ki se bo zgodila ob 3.36.</span></p><p><b>Kaj sploh je opozicija?</b></p><p><span>Opozicija je pojav, kjer se določen planet poravna v zaporedju <u>planet-Zemlja-Sonce</u>.</span></p><p><span><b>Kaj je konjunkcija?</b></span></p><p><span>Poznamo dve vrsti konjunkcije:</span></p><p><span>- spodnjo konjunkcijo</span></p><p><span>- in zgornjo konjunkcijo</span></p><p><span>Filip Knez</span></p>",
   image: "https://earthsky.org/upl/2015/08/neptune-voyager-1-e1438862153720.gif",
   imageX: 50, imageY: 50, imageZ: 1, category: "Planeti", categories: ["Planeti"], own: true,
-  author: "Filip Knez", authorImage: "assets/brand/urednik.png", status: "scheduled",
+  author: "Filip Knez", authorImage: "assets/brand/urednik-crna.png", status: "scheduled",
   publishAt: "2026-09-01T16:00:00.000Z", date: "2026-09-01", featured: false,
   sourceUrl: "", sourceLabel: "", metaDescription: "", updatedAt: "2026-08-30T10:00:00.000Z"
 };
@@ -85,7 +85,7 @@ function comments(ids) {
   const out = {};
   if (ids[0]) out[ids[0]] = {
     c1: { id: "c1", name: "Maja Kos", avatar: "", userId: "demo-maja", role: "", text: "Včeraj sem jih naštela 34 v eni uri, blizu Celja. Najsvetlejši je pustil sled za dobro sekundo!", date: at(30) },
-    c2: { id: "c2", name: "Filip Knez", avatar: "assets/brand/urednik.png", userId: "official-utrednistvo", role: "Urednik", official: true, parentId: "c1", text: "Odlično! Če imaš fotografijo, jo pripni.", date: at(28) },
+    c2: { id: "c2", name: "Filip Knez", avatar: "assets/brand/urednik-crna.png", userId: "official-utrednistvo", role: "Urednik", official: true, parentId: "c1", text: "Odlično! Če imaš fotografijo, jo pripni.", date: at(28) },
     c3: { id: "c3", name: "Rok", avatar: "", userId: "demo-rok", role: "", text: "Kateri objektiv priporočaš za prve posnetke? Imam samo 18–55.", link: "https://www.nasa.gov/", date: at(5) }
   };
   if (ids[1]) out[ids[1]] = {
@@ -116,7 +116,7 @@ function seed(count) {
       "demo-ales": { id: "demo-ales", name: "Aleš P.", email: "ales@example.com", avatar: "", provider: "password", termsAcceptedAt: day(12) }
     },
     media: { m1: { id: "m1", src: "assets/seed-aurora.jpg", name: "severni-sij", at: new Date().toISOString() } },
-    site: { profile: { name: EDITOR.name, role: "Urednik", avatar: "assets/brand/urednik.png", updatedAt: 1 }, categories: { items: ["Vesolje", "Planeti", "Rakete", "Opazovanje", "Raziskave"], navHidden: [], updatedAt: 1 } },
+    site: { profile: { name: EDITOR.name, role: "Urednik", avatar: "assets/brand/urednik-crna.png", updatedAt: 1 }, categories: { items: ["Vesolje", "Planeti", "Rakete", "Opazovanje", "Raziskave"], navHidden: [], updatedAt: 1 } },
     stats: { views, daily }
   };
 }
