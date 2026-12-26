@@ -374,6 +374,31 @@
     </a>`;
   }
 
+  /* ---------- Naslovnica in arhiv ----------
+     Isti izračun uporabita strežnik (api/stran.js) in brskalnik (app.js). */
+  const FEED_PAGE = 9;
+  const SIDE_FROM = 6; // od toliko novic naprej ima naslovnica ob glavni zgodbi seznam
+  const catUrl = (name) => (name ? "/novice?k=" + encodeURIComponent(name) : "/novice");
+  const newsLabel = (n) => count(n, ["novica", "novici", "novice", "novic"]);
+  const archiveTitle = (cat) => (cat ? `${cat}: novice iz vesolja` : "Vse novice iz vesolja") + " — " + SITE_NAME;
+  /* Glavna zgodba: ročno označena v uredništvu, sicer najnovejša. */
+  function frontPage(articles) {
+    const lead = articles.find((a) => a.featured) || articles[0] || null;
+    return { lead, side: articles.length < SIDE_FROM ? [] : articles.filter((a) => a.id !== lead.id).slice(0, 4) };
+  }
+  function leadView(site) {
+    const { lead: a, side } = frontPage(site.articles);
+    return a ? {
+      title: a.title, summary: a.summary || "", href: articlePath(a), image: a.image || "", style: focusStyle(a),
+      kicker: a.featured ? "Izbor urednika" : catsOf(a)[0] || "Najnovejše",
+      meta: `${a.author || site.profile.name}, ${formatDate(publishedAt(a))}`, solo: !side.length
+    } : {
+      title: SITE_NAME, summary: "Uredniške novice iz vesolja v slovenščini: odkritja, izstrelitve, planeti in nočno nebo.",
+      href: "/o-strani", image: "", style: "", kicker: "Novice iz vesolja", meta: "", solo: true
+    };
+  }
+  const sideHtml = (stories) => (stories.length ? '<h2 class="side-head">Zadnje novice</h2>' + stories.map(sideItemHtml).join("") : "");
+
   /* ---------- Luna ----------
      Elongacija po Meeusu (Astronomical Algorithms, 48. poglavje), napaka pod pol stopinje. */
   const PHASES = ["Mlaj", "Rastoči srp", "Prvi krajec", "Rastoča luna", "Polna luna", "Pojemajoča luna", "Zadnji krajec", "Pojemajoči srp"];
@@ -410,6 +435,7 @@
     indexEntry, inIndex, searchWords, contentHtml, inlinePictures,
     categoryName, normalizeCats, normalizeHidden, normalizeSettings, publicSite,
     imageTag, cardHtml, sideItemHtml,
+    FEED_PAGE, catUrl, newsLabel, archiveTitle, frontPage, leadView, sideHtml,
     moonPhase, moonSvg
   };
 });

@@ -3,21 +3,31 @@
 const seo = require("../lib/seo");
 
 const STATIC_PAGES = [
-  { path: "/", changefreq: "daily", priority: "1.0" },
-  { path: "/novice", changefreq: "daily", priority: "0.9" },
+  { path: "/", news: true, changefreq: "daily", priority: "1.0" },
+  { path: "/novice", news: true, changefreq: "daily", priority: "0.9" },
   { path: "/nebo", changefreq: "daily", priority: "0.8" },
   { path: "/o-strani", changefreq: "monthly", priority: "0.5" },
   { path: "/zasebnost", changefreq: "yearly", priority: "0.2" },
   { path: "/pogoji", changefreq: "yearly", priority: "0.2" }
 ];
 
-function urlset(articles) {
+function urlset(articles, categories = []) {
   const latest = articles[0] ? seo.modifiedIso(articles[0]) : null;
   const rows = STATIC_PAGES.map((p) => `  <url>
-    <loc>${seo.SITE}${p.path}</loc>${latest && p.changefreq === "daily" ? `\n    <lastmod>${latest}</lastmod>` : ""}
+    <loc>${seo.SITE}${p.path}</loc>${latest && p.news ? `\n    <lastmod>${latest}</lastmod>` : ""}
     <changefreq>${p.changefreq}</changefreq>
     <priority>${p.priority}</priority>
   </url>`);
+  // Rubrike, v katerih je kaj objavljeno.
+  categories.forEach((c) => {
+    const first = articles.find((a) => seo.catsOf(a).includes(c));
+    if (first) rows.push(`  <url>
+    <loc>${seo.esc(seo.SITE + seo.catUrl(c))}</loc>
+    <lastmod>${seo.esc(seo.modifiedIso(first))}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>`);
+  });
   articles.forEach((a) => {
     rows.push(`  <url>
     <loc>${seo.esc(seo.SITE + seo.articlePath(a))}</loc>
@@ -56,13 +66,13 @@ ${rows.join("\n")}
 
 module.exports = async function handler(req, res) {
   const now = Date.now();
-  let articles = [], cache = "public, s-maxage=900, stale-while-revalidate=86400";
-  try { articles = await seo.loadArticles(now); }
+  let articles = [], categories = [], cache = "public, s-maxage=900, stale-while-revalidate=86400";
+  try { ({ articles, categories } = await seo.loadSite(now)); }
   catch (e) { cache = "no-store"; } // baza ne odgovori: tokrat le stalne strani
   const news = req.query && req.query.type === "news";
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
   res.setHeader("Cache-Control", cache);
-  return res.status(200).send(news ? newsset(articles, now) : urlset(articles));
+  return res.status(200).send(news ? newsset(articles, now) : urlset(articles, categories));
 };
 
 module.exports.urlset = urlset;

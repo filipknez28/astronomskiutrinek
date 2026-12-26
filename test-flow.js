@@ -146,6 +146,7 @@ class Browser {
 }
 const PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const PAGES = ["index", "novice", "clanek", "nebo", "o-strani", "prijava", "pogoji", "zasebnost", "404", "admin"];
+const FILES = { index: "predloge/naslovnica.html", novice: "predloge/novice.html", nebo: "predloge/nebo.html" };
 const PUBLIC = PAGES.filter((p) => p !== "admin");
 const ART = "demo-002";
 const ARTICLE = "/novica/demo-002/webb-je-pokazal-prah-okrog-mlade-zvezde-v-oriona";
@@ -172,7 +173,7 @@ const story = async (id) => (await fetch(`${BASE}/novica/${id}`)).status;
 /* ---------- Preizkusi ---------- */
 const tests = {
   async "Datoteke in povezave"() {
-    const html = Object.fromEntries(PAGES.map((p) => [p, read(p + ".html")]));
+    const html = Object.fromEntries(PAGES.map((p) => [p, read(FILES[p] || p + ".html")]));
     for (const p of PAGES) {
       const d = new JSDOM(html[p]).window.document;
       check(p + ": jezik, naslov in velikost zaslona", d.documentElement.lang === "sl" && d.title.length > 5 && !!d.querySelector('meta[name="viewport"]'));
@@ -257,9 +258,21 @@ const tests = {
     }
     const data = await page("/podatki.json"), json = JSON.parse(data.t);
     check("podatki strani: le javni članki, brez besedil, slik in e-naslovov bralcev", json.articles.length === 24 && !/demo-osnutek|demo-nacrt|"content"|data:image|@example\.com/.test(data.t) && !json.sky, data.t.length);
+    const doc = async (u) => { const x = await page(u); return { ...x, d: new JSDOM(x.t).window.document }; };
+    const front = await doc("/"), arch = await doc("/novice"), cat = await doc("/novice?k=Planeti"), none = await doc("/novice?k=Izmi%C5%A1ljena"), find = await doc("/novice?q=mars"), sky = await doc("/nebo");
+    const links = (x) => [...x.d.querySelectorAll("main a[data-id], main .lead-link")].map((a) => a.getAttribute("href"));
+    check("naslovnica in arhiv imata novice že v HTML", links(front).length === 14 && links(arch).length === 9 && links(front).concat(links(arch)).every((u) => u.startsWith("/novica/")) && /s-maxage/.test(front.r.headers.get("cache-control")), [links(front).length, links(arch).length]);
+    const canon = (x) => x.d.querySelector("link[rel=canonical]").href, bot = (x) => x.d.querySelector("meta[name=robots]").content;
+    check("rubrika ima svoj naslov, opis in kanonično povezavo", cat.d.title.startsWith("Planeti:") && cat.d.querySelector("h1").textContent === "Planeti" && canon(cat) === S.SITE + "/novice?k=Planeti" && /Planeti/.test(cat.d.querySelector("meta[name=description]").content) && /^index/.test(bot(cat)) && JSON.parse(cat.d.querySelector('script[type="application/ld+json"]').textContent)["@graph"].length === 2);
+    check("izmišljena rubrika in iskanje nista med zadetki", /^noindex/.test(bot(none)) && /^noindex/.test(bot(find)) && !links(none).length);
+    check("nebo nocoj je berljivo brez skript", /Ljubljana/.test(sky.d.getElementById("skyDate").textContent) && !/Računam/.test(sky.t) && sky.d.querySelectorAll(".lane").length >= 3 && sky.d.querySelectorAll("#skyPhases li").length === 4 && sky.d.querySelectorAll(".event").length === 8);
+    const stran = require("./api/stran.js"), odd = 'Rdeči & "beli" $& <script>alert(1)</script>';
+    const evilSite = S.publicSite({ articles: [{ id: "z", title: odd, summary: odd, status: "published", date: "2026-01-01", category: odd }] });
+    check("naslov z oznakami na naslovnici in v rubriki ostane besedilo", [stran.home(evilSite), stran.archive(evilSite, odd)].every((h) => !h.includes("<script>alert") && new JSDOM(h).window.document.querySelector("main").textContent.includes(odd)));
+    check("brez člankov ostane predloga", !stran.home(S.publicSite(null)).includes('data-served="1"'));
     const xml = async (u) => { const x = await page(u), w = new JSDOM(x.t, { contentType: "application/xml" }).window.document; return { ...x, w }; };
     const map = await xml("/sitemap.xml"), news = await xml("/sitemap-news.xml"), rss = await xml("/rss.xml");
-    check("zemljevid strani", map.w.querySelectorAll("url").length >= 24 + 5 && map.t.includes(S.SITE + ARTICLE) && map.t.includes("/zasebnost") && map.t.includes("/nebo") && !/osnutek|nacrt/.test(map.t), map.w.querySelectorAll("url").length);
+    check("zemljevid strani", map.w.querySelectorAll("url").length >= 24 + 5 && map.t.includes(S.SITE + ARTICLE) && map.t.includes("/zasebnost") && map.t.includes("/nebo") && map.t.includes("/novice?k=Planeti") && !/osnutek|nacrt/.test(map.t), map.w.querySelectorAll("url").length);
     check("zemljevid novic: le zadnja dva dneva", news.w.documentElement.localName === "urlset" && news.w.querySelectorAll("url").length <= 2);
     check("RSS", rss.w.querySelectorAll("item").length >= 10 && rss.w.querySelector("item title").textContent.length > 5 && !/Kvadrantidi januarja/.test(rss.t));
     check("prenos slike zavrne notranje naslove", (await fetch(BASE + "/api/uvoz?url=" + encodeURIComponent("https://127.0.0.1/x.jpg"))).status === 422 && (await fetch(BASE + "/api/uvoz?url=" + encodeURIComponent("http://primer.si/x.jpg"))).status === 422);
@@ -334,7 +347,9 @@ const tests = {
     b.close(); b.deny = /podatki|baza/;
     await b.open("/");
     check("ob izpadu strežnika ostane zadnja vsebina", b.text("#featuredTitle").includes("Perseverance") && b.$$("#latestSide .side-item").length === 4);
-    const lost = new Browser(); lost.deny = /podatki|baza/; await lost.open("/novice");
+    const calm = new Browser(); calm.deny = /podatki|baza/; await calm.open("/novice");
+    check("ob izpadu ostanejo novice, ki jih je izpisal strežnik", calm.$$("#feed .news-card").length === 9);
+    const lost = new Browser(); lost.deny = /podatki|baza/; await lost.open("/novice", read("predloge/novice.html"));
     check("brez vsebine in povezave to pove", await until(() => /ni uspel|ni povezave|Poskusi/i.test(lost.text("main"))), lost.text("main"));
     b.deny = null;
 

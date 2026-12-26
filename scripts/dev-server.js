@@ -111,7 +111,6 @@ function createServer(opts = {}) {
 
     // Datoteke imajo prednost pred prepisanimi naslovi (kot na Vercelu).
     if (!PRIVATE.test(p)) {
-      if (p === "/" && serveFile("index.html", res)) return;
       if (p !== "/" && path.extname(p) && serveFile(p, res)) return;
       if (p !== "/" && cfg.cleanUrls && serveFile(p + ".html", res)) return;
     }

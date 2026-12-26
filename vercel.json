@@ -5,7 +5,7 @@
   "functions": {
     "api/*.js": {
       "installCommand": "",
-      "includeFiles": "{clanek.html,404.html,firebase-config.js}",
+      "includeFiles": "{clanek.html,404.html,firebase-config.js,predloge/*.html}",
       "maxDuration": 10
     }
   },
@@ -32,9 +32,41 @@
       ],
       "destination": "/novica/:id",
       "permanent": true
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/novice.html",
+      "destination": "/novice",
+      "permanent": true
+    },
+    {
+      "source": "/nebo.html",
+      "destination": "/nebo",
+      "permanent": true
+    },
+    {
+      "source": "/predloge/:ime*",
+      "destination": "/",
+      "permanent": true
     }
   ],
   "rewrites": [
+    {
+      "source": "/",
+      "destination": "/api/stran?ime=naslovnica"
+    },
+    {
+      "source": "/novice",
+      "destination": "/api/stran?ime=novice"
+    },
+    {
+      "source": "/nebo",
+      "destination": "/api/stran?ime=nebo"
+    },
     {
       "source": "/novica/:id/:slug",
       "destination": "/api/clanek?id=:id&slug=:slug"
