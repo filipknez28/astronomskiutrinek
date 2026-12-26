@@ -39,6 +39,16 @@ function create({ port, articles, data }) {
     for (let i = 1; i < up.length && !Object.keys(up[i - 1]).length; i++) delete up[i][keys[keys.length - 1 - i]];
   }
 
+  /* Samodejna kopija, kot jo v vejo "kopija" zapiše scripts/nadzor.js: začetna vsebina brez osnutkov. */
+  const original = structuredClone(root.articles || {});
+  function copyFile(file) {
+    const ids = Object.keys(original).filter((id) => original[id].status === "published" || !original[id].status);
+    const now = new Date().toISOString();
+    if (file === "stanje.json") return { preverjeno: now, kopija: now, domena: new Date(Date.now() + 300 * 86400000).toISOString(), tezave: 0, clanki: ids, odstranjeni: {} };
+    if (file === "stran.json") return {};
+    return original[file.replace(/^clanki\/|\.json$/g, "")] || null;
+  }
+
   async function handle(req, res, p, url, body) {
     if (p.startsWith("/__demo/")) {
       const f = path.join(__dirname, path.basename(p));
@@ -46,6 +56,7 @@ function create({ port, articles, data }) {
       res.setHeader("Content-Type", "text/javascript; charset=utf-8");
       return fs.createReadStream(f).pipe(res);
     }
+    if (p.startsWith("/__kopija/")) return res.end(JSON.stringify(copyFile(p.slice(10))));
     // Kot pravi Firebase: branje in pisanje sta dovoljena z vsake domene.
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Headers", "*");
@@ -91,6 +102,7 @@ function create({ port, articles, data }) {
   function rewrite(text) {
     return String(text)
       .replace(/https:\/\/[\w-]+\.europe-west1\.firebasedatabase\.app/g, baza)
+      .replace(/https:\/\/raw\.githubusercontent\.com\/[\w/-]+\/kopija\//g, `http://localhost:${port}/__kopija/`)
       .replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-app-compat\.js/g, "/__demo/auth.js")
       .replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-auth-compat\.js/g, "/__demo/auth.js");
   }

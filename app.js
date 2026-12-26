@@ -432,17 +432,21 @@ function renderLead() {
   if (!a && siteState === "loading") return;
   card.classList.remove("is-loading");
   const lead = a ? {
-    title: a.title, summary: a.summary || "", href: S.articlePath(a), image: a.image || S.HERO, style: S.focusStyle(a),
+    title: a.title, summary: a.summary || "", href: S.articlePath(a), image: a.image || "", style: S.focusStyle(a),
     kicker: a.featured ? "Izbor urednika" : S.catsOf(a)[0] || "Najnovejše",
     meta: `${a.author || site.profile.name}, ${S.formatDate(S.publishedAt(a))}`, solo: !sideStories().length
   } : {
     title: S.SITE_NAME, summary: "Uredniške novice iz vesolja v slovenščini: odkritja, izstrelitve, planeti in nočno nebo.",
-    href: "/o-strani", image: S.HERO, style: "", kicker: "Novice iz vesolja", meta: "", solo: true
+    href: "/o-strani", image: "", style: "", kicker: "Novice iz vesolja", meta: "", solo: true
   };
   const img = $("featuredImg");
-  if (img.getAttribute("src") !== lead.image) img.src = lead.image;
+  const bare = (yes) => img.parentElement.classList.toggle("no-img", yes);
+  bare(!lead.image);
+  img.onerror = () => bare(true);
+  if (!lead.image) img.removeAttribute("src");
+  else if (img.getAttribute("src") !== lead.image) img.src = lead.image;
+  else if (img.complete && !img.naturalWidth) bare(true);
   img.style.cssText = lead.style;
-  img.onerror = () => { img.onerror = null; img.src = S.HERO; };
   $("featuredBadge").textContent = lead.kicker;
   $("featuredTitle").textContent = lead.title;
   $("featuredSummary").textContent = lead.summary;
@@ -471,28 +475,6 @@ function renderRails(above) {
       </section>`;
   }).filter(Boolean).slice(0, 3).join("");
   if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
-}
-
-/* Nebo nocoj v eni vrstici; podatke izračuna strežnik (nebo.js) in so del /podatki.json. */
-function renderSky() {
-  const box = $("skyStrip");
-  if (!box) return;
-  const sky = site.sky;
-  const fresh = sky && Math.abs(Date.parse(sky.day) - Date.parse(S.dayOf())) <= 86400000;
-  show(box, !!fresh && site.settings.nebo);
-  if (!fresh) return;
-  const parts = {};
-  sky.planets.forEach((p) => { (parts[p.part] = parts[p.part] || []).push(p.name); });
-  const planets = Object.keys(parts).map((k) => `${S.listed(parts[k])} ${k}`).join(", ");
-  const item = (label, value, cls) => (value ? `<span class="sky-item${cls || ""}"><small>${escapeHtml(label)}</small>${escapeHtml(value)}</span>` : "");
-  box.innerHTML = `
-    <a class="sky-link" href="/nebo">
-      <span class="sky-title">${S.moonSvg(sky.moon.p, 20)}Nebo nocoj</span>
-      ${item("Luna", `${sky.moon.name}, ${sky.moon.lit}\u00a0%`)}
-      ${item("Prava tema", sky.dark && `${sky.dark}–${sky.dawn}`)}
-      ${item("Planeti", planets, " is-wide")}
-      ${sky.next ? item(sky.next.title, S.formatDate(sky.next.date, { year: undefined })) : ""}
-    </a>`;
 }
 
 /* Rubrika in iskanje sta v naslovu strani, zato ju lahko deliš, tipka nazaj pa ju razveljavi. */
@@ -544,7 +526,7 @@ function initFeed() {
     setFeed({ cat: chip.dataset.filter });
     window.scrollTo({ top: 0, behavior: smooth() });
   });
-  return loadSite(() => { renderLead(); renderSky(); renderFeed(); });
+  return loadSite(() => { renderLead(); renderFeed(); });
 }
 
 /* O strani: besedilo iz nastavitev, če ga je urednik zamenjal. */

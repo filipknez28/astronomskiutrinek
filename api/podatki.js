@@ -1,17 +1,8 @@
 /* Podatki za javno stran v enem odgovoru (/podatki.json): podpis, rubrike, nastavitve,
-   seznam objavljenih člankov in nebo nocoj. Odgovor hrani rob omrežja, zato bazo bere le
+   seznam objavljenih člankov. Odgovor hrani rob omrežja, zato bazo bere le
    vsakih nekaj sekund en sam strežnik, ne vsak obiskovalec posebej.
    /podatki.json?iskanje=1 vrne besede iz besedil za iskanje po arhivu. */
 const seo = require("../lib/seo");
-const nebo = require("../nebo.js");
-
-/* Izračun neba traja desetinko sekunde in se hitro ne spremeni, zato velja četrt ure. */
-const sky = { slot: 0, brief: null };
-function skyAt(now) {
-  const slot = Math.floor(now / (15 * 60000));
-  if (sky.slot !== slot) Object.assign(sky, { slot, brief: nebo.brief(new Date(now)) });
-  return sky.brief;
-}
 
 module.exports = async function handler(req, res) {
   const now = Date.now();

@@ -221,6 +221,8 @@ const tests = {
     check("slovenska množina, številka in beseda ostaneta skupaj", [1, 2, 3, 5, 101, 102, 0].map((n) => S.count(n, forms)).join("|") === "1 komentar|2 komentarja|3 komentarji|5 komentarjev|101 komentar|102 komentarja|0 komentarjev".replace(/ /g, "\u00a0"));
     const dirty = S.contentHtml('<p onclick="x()">Da</p><script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">klik</a><iframe src="https://zlo.si"></iframe>', "a1");
     check("besedilo članka brez skript in dogodkov", dirty.includes("Da") && !/script|onclick|onerror|iframe/i.test(dirty), dirty);
+    const face = (avatar) => S.publicSite({ profile: { name: "A", avatar }, articles: [] }).profile.avatar, own = "data:image/png;base64,iVBORw0KGgo=";
+    check("slika urednika je logotip, dokler ne naloži svoje", face("") === "/assets/brand/urednik.png" && face(own) === `/slika/urednik?v=${S.stamp(own)}`, [face(""), face(own)]);
     const pub = S.publicSite({ profile: { name: "A", email: "skrit@x.si" }, articles: [{ id: "d", title: "D", status: "draft" }, { id: "p", title: "P", status: "published", date: "2026-01-01", content: "x" }] });
     check("javni podatki nimajo osnutkov in besedil", pub.articles.length === 1 && pub.articles[0].id === "p" && !JSON.stringify(pub).includes("skrit@x.si"), pub);
     check("iskanje ne loči šumnikov in velikih črk", S.fold("ČRNA luknja Đ") === "crna luknja d");
@@ -254,7 +256,7 @@ const tests = {
       check(`${id}: 404 in brez naslova v odgovoru`, x.r.status === 404 && /noindex/.test(x.t + x.r.headers.get("x-robots-tag")) && !/Kvadrantidi januarja|zakrije Plejade/.test(x.t));
     }
     const data = await page("/podatki.json"), json = JSON.parse(data.t);
-    check("podatki strani: le javni članki, brez besedil, slik in e-naslovov bralcev", json.articles.length === 24 && !/demo-osnutek|demo-nacrt|"content"|data:image|@example\.com/.test(data.t) && !!json.sky, data.t.length);
+    check("podatki strani: le javni članki, brez besedil, slik in e-naslovov bralcev", json.articles.length === 24 && !/demo-osnutek|demo-nacrt|"content"|data:image|@example\.com/.test(data.t) && !json.sky, data.t.length);
     const xml = async (u) => { const x = await page(u), w = new JSDOM(x.t, { contentType: "application/xml" }).window.document; return { ...x, w }; };
     const map = await xml("/sitemap.xml"), news = await xml("/sitemap-news.xml"), rss = await xml("/rss.xml");
     check("zemljevid strani", map.w.querySelectorAll("url").length >= 24 + 5 && map.t.includes(S.SITE + ARTICLE) && map.t.includes("/zasebnost") && map.t.includes("/nebo") && !/osnutek|nacrt/.test(map.t), map.w.querySelectorAll("url").length);
@@ -268,6 +270,38 @@ const tests = {
     dns.lookup = lookup;
     check("prenos slike: javni naslovi smejo, notranji ne", fine.every(Boolean) && !inner.some(Boolean), JSON.stringify([fine, inner]));
     check("strani, ki je ni", (await fetch(BASE + "/nikjer")).status === 404);
+  },
+
+  async "Zvezdna karta in samodejna kopija"() {
+    const K = require("./karta.js"), N = require("./nebo.js"), A = require("./assets/vendor/astronomy-2.1.19.min.js");
+    for (const day of ["2026-12-26T09:00:00Z", "2027-06-21T12:00:00Z", "2031-10-26T10:00:00Z"]) {
+      const at = new Date(day), c = N.chart(at, N.night(at, N.PLACES[0]), N.PLACES[0]), t = c.start, f = (t - c.set) / (c.rise - c.set), obs = new A.Observer(c.lat, c.lon, 300);
+      const off = [["Luna", "Moon"], ["Venera", "Venus"], ["Jupiter", "Jupiter"], ["Saturn", "Saturn"]].map(([name, body]) => {
+        const b = c.bodies.find((x) => x.name === name), turn = ((b.to[0] - b.from[0] + 540) % 360) - 180;
+        const [alt, az] = K.altaz(b.from[0] + turn * f, b.from[1] + (b.to[1] - b.from[1]) * f, K.sidereal(t, c.lon), c.lat);
+        const e = A.Equator(body, new Date(t), obs, true, true), h = A.Horizon(new Date(t), obs, e.ra, e.dec, null);
+        return Math.hypot(alt - h.altitude, (((az - h.azimuth + 540) % 360) - 180) * Math.cos(alt * Math.PI / 180));
+      });
+      check("karta kaže Luno in planete na pravem mestu " + day.slice(0, 10), Math.max(...off) < 1.5, off);
+      check("karta se začne v noči ob polni uri ali petih minutah", t >= c.set && t <= c.rise && t % 300000 === 0);
+    }
+    const sky = JSON.parse(read("assets/zvezde-1.json"));
+    check("katalog zvezd", sky.zvezde.length / 4 > 1500 && sky.zvezde.every(Number.isFinite) && sky.imena.length > 14 && sky.ozvezdja.length > 50);
+
+    const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "kopija-")), { backup } = require("./scripts/nadzor.js"), db = BASE + "/__baza";
+    const all = await get("articles");
+    await base("PUT", "site/index", { "demo-001": { title: "x" }, "demo-002": { title: "x" } });
+    const one = await backup({ base: db }, dir, {}), saved = JSON.parse(fs.readFileSync(path.join(dir, "clanki/demo-001.json"), "utf8"));
+    check("kopija shrani cele članke", one.clanki.join() === "demo-001,demo-002" && saved.content === all["demo-001"].content);
+    check("brez sprememb kopija ostane enaka", !(await backup({ base: db }, dir, one)).changed);
+    await base("PUT", "site/index", { "demo-001": { title: "x" } });
+    const two = await backup({ base: db }, dir, one);
+    check("odstranjen članek ostane v kopiji 90 dni", !!two.odstranjeni["demo-002"] && fs.existsSync(path.join(dir, "clanki/demo-002.json")));
+    await backup({ base: db }, dir, { clanki: ["demo-001"], odstranjeni: { "demo-002": new Date(Date.now() - 91 * DAY).toISOString() } });
+    check("nato se izbriše tudi iz kopije", !fs.existsSync(path.join(dir, "clanki/demo-002.json")));
+    await base("DELETE", "site/index");
+    check("prazna baza stare kopije ne izbriše", (await backup({ base: db }, dir, two)).prazno && fs.existsSync(path.join(dir, "clanki/demo-001.json")));
+    fs.rmSync(dir, { recursive: true });
   },
 
   /* Predstavitvena baza je zapisana kot stara prava: članki brez kazala. */
@@ -288,9 +322,7 @@ const tests = {
     check("glavna zgodba je izbor urednika", b.text("#featuredTitle").includes("Perseverance") && /^\/novica\/demo-003\//.test(b.$("#featuredTitle").closest("a") ? b.$("#featuredTitle").closest("a").getAttribute("href") : b.$("a[href^='/novica/demo-003']").getAttribute("href")));
     check("vsak članek je na naslovnici le enkrat", ids.length >= 7 && new Set(ids).size === ids.length && !ids.includes("demo-003"), ids);
     check("rubrike v glavi", b.$$("#chips a").map((x) => x.textContent.trim()).join() === "Vse novice,Vesolje,Planeti,Rakete,Opazovanje,Raziskave", b.text("#chips"));
-    check("pas z nebom nocoj", b.seen("#skyStrip") && /Luna/i.test(b.text("#skyStrip")), b.text("#skyStrip"));
-    b.w.eval(`site.sky = { ...site.sky, next: null, planets: [["Merkur", "proti jutru"], ["Venera", "proti jutru"], ["Mars", "proti jutru"], ["Saturn", "zvečer"]].map(([name, part]) => ({ name, part })) }; renderSky();`);
-    check("pas našteje planete in izpusti dogodek, če ga ni", /Merkur, Venera in Mars proti jutru, Saturn zvečer$/.test(b.text("#skyStrip").trim()), b.text("#skyStrip"));
+    check("na naslovnici so samo novice, nebo je na svojem zavihku", !b.$("canvas") && !/Prava tema/.test(b.text("main")) && !!b.$('.site-header a[href="/nebo"]'), b.text("main").slice(0, 200));
     check("nič ne gre na tuje strežnike", b.outside.length === 0, b.outside);
     const menu = () => b.$(".site-header").classList.contains("nav-open") && b.d.body.classList.contains("nav-lock") && b.$(".nav-toggle").getAttribute("aria-expanded") === "true";
     b.click(".nav-toggle"); const opened = menu(); b.key("body", "Escape");
@@ -681,6 +713,11 @@ const tests = {
     const input = p.$("#importFile"); Object.defineProperty(input, "files", { configurable: true, value: [new p.w.File([JSON.stringify(copy)], "kopija.json", { type: "application/json" })] }); input.dispatchEvent(new p.w.Event("change", { bubbles: true }));
     await until(() => p.$("#importForm") && p.$("#importForm").closest("dialog").open); p.click('#importForm [value="yes"]');
     check("obnova vrne izbrisani članek", await until(async () => !!(await get("articles/demo-001")) && !!(await get("site/index/demo-001"))));
+    await base("DELETE", "articles/demo-002"); await base("DELETE", "site/index/demo-002");
+    await p.open("/admin#/nastavitve"); await until(() => p.seen("#autoBtn") && /Samodejni nadzor/.test(p.text("#healthList")));
+    check("stanje pove, da nadzor teče in do kdaj velja domena", /Stran, baza in prijava delajo/.test(p.text("#healthList")) && /Plačana je do/.test(p.text("#healthList")), p.text("#healthList"));
+    p.click("#autoBtn"); await until(() => p.$("#importForm").closest("dialog").open); p.click('#importForm [value="yes"]');
+    check("obnova iz samodejne kopije vrne članek", await until(async () => !!(await get("articles/demo-002")) && !!(await get("site/index/demo-002"))));
     check("obnova brez dovoljenja ne prepiše obstoječega", (await get("articles/demo-003/title")) === "Pokvarjeno");
     await route(p, "statistika"); await until(() => p.$("#statChart svg")); check("statistika nariše graf in seznam", !!p.$("#statChart svg") && p.$$("#statTop li").length >= 3, p.text("#viewTitle"));
     p.click("#logout"); check("odjava zapre uredništvo", await until(() => !p.seen("#app")));

@@ -35,15 +35,24 @@ Vrstni red je pomemben, naredi enkrat:
 
 ## Vzdrževanje
 
-Stran nima ničesar, kar bi bilo treba redno posodabljati. Našteto spodaj je vse, kar lahko
-v petih letih ustavi stran, na katero nihče ne pazi:
+Za redno delovanje ni treba narediti ničesar. GitHub vsak dan sam (`.github/workflows/nadzor.yml`):
 
-| Kaj | Kako pogosto | Kje |
+- preveri stran, bazo, pravila, prijavo z Googlom, varnostno potrdilo in datum izteka domene;
+- shrani objavljene članke in nastavitve v vejo `kopija`;
+- če je treba kaj narediti, odpre zadevo »Stran potrebuje pozornost« z navodili. GitHub o njej
+  pošlje e-pošto. Ko je urejeno, jo sam zapre.
+
+Česa koda ne more narediti namesto tebe:
+
+| Kaj | Kaj naredi enkrat | Kje |
 | --- | --- | --- |
-| **Domena** `astronomskiutrinek.top` | Vklopi samodejno podaljšanje in poskrbi, da kartica ne poteče. Brez domene strani ni. | Pri ponudniku domene (ni kupljena prek Vercela) |
-| **Prijava v uredništvo** | Vsaj vsakih nekaj mesecev. Google lahko odjemalca za prijavo, ki ga pol leta nihče ne uporabi, izbriše (prej pošlje obvestilo). | `/admin` |
-| **Varnostna kopija** | Vsake tri mesece; uredništvo te spomni samo. | Nastavitve → Varnostna kopija |
-| **E-pošta Googla in Vercela** | Ko pride. Obvestila o ukinitvah pošljejo na naslov, s katerim si odprl račun. | |
+| **Domena** `astronomskiutrinek.top` | Vklopi samodejno podaljšanje in poskrbi, da kartica ne poteče. Nadzor opozori 30 dni pred iztekom. | Pri ponudniku domene (ni kupljena prek Vercela) |
+| **E-pošta** | Preveri, da pošta GitHuba, Googla in Vercela ne gre med neželeno. | Tvoj poštni predal |
+| **Prijava v uredništvo** | Prijavi se vsaj vsakih nekaj mesecev: Google odjemalca za prijavo, ki ga pol leta nihče ne uporabi, lahko izbriše. Nadzor to opazi; obnoviš ga v 30 dneh. | `/admin` |
+
+V samodejni kopiji ni osnutkov, komentarjev in knjižnice slik, ker jih javno ni mogoče prebrati
+oziroma ne sodijo v javni repozitorij. Te zajame **Prenesi kopijo** v nastavitvah. Članek, ki ga
+umakneš s strani, ostane v veji `kopija` še 90 dni, v njeni zgodovini pa trajno.
 
 Obvestilo Vercela o ukinitvi stare različice Node lahko počaka: objavljena stran dela
 naprej, vsaka nova objava pa sama vzame najnovejšo (stran potrebuje Node 22 ali novejši).
@@ -59,7 +68,7 @@ stranem: če dodaš oglase, potrebuješ plačljivega. Firebase (Spark) dovoli 1 
 | Članek se na naslovnici ne pokaže prav ali ga iskanje ne najde | Nastavitve → Stanje → **Obnovi kazalo** |
 | Shranjevanje v uredništvu javi, da baza zapis zavrača | Odjavi se in prijavi z računom iz `EDITOR_EMAILS`. Če ne pomaga, znova objavi pravila (zgoraj, korak 3). |
 | Prijava z Googlom ne dela več | V Firebase **Authentication → Sign-in method** preveri, da je **Google** vklopljen, in v **Settings → Authorized domains**, da je tam `astronomskiutrinek.top`. Če je Google odjemalca izbrisal, ga lahko v [Google Cloud](https://console.cloud.google.com/auth/clients) obnoviš v 30 dneh. Do takrat se prijavi z e-pošto in geslom istega naslova (naslov mora biti potrjen). |
-| Izgubljen ali pomotoma izbrisan članek | Članki → **Koš** (30 dni), sicer Nastavitve → Varnostna kopija → **Obnovi iz kopije** |
+| Izgubljen ali pomotoma izbrisan članek | Članki → **Koš** (30 dni), sicer Nastavitve → Varnostna kopija → **Obnovi iz samodejne kopije** ali **Obnovi iz datoteke** |
 | Preveč neželenih komentarjev | Nastavitve → Komentarji → **S potrditvijo** ali **Zaprti** |
 | Nova objava je stran pokvarila | Vercel → **Deployments** → prejšnja objava → **Instant Rollback** |
 
@@ -94,8 +103,8 @@ objavi pravila.
   velikih črk in strešic in išče tudi po besedilih člankov.
 - **Članek** (`/novica/{id}/{opis}`) s podpisom, viri, deljenjem, tiskanjem, sorodnimi
   članki in komentarji.
-- **Nebo nocoj** (`/nebo`): Sonce, Luna, planeti in dogodki za izbrani kraj in noč. Vse
-  izračuna brskalnik (Astronomy Engine), brez zunanjih storitev in brez vpisanih letnic,
+- **Nebo nocoj** (`/nebo`): zvezdna karta z drsnikom za uro in smermi pogleda, Sonce, Luna,
+  planeti in dogodki za izbrani kraj in noč. Vse izračuna brskalnik (Astronomy Engine), brez zunanjih storitev in brez vpisanih letnic,
   zato ga ni treba posodabljati. V nastavitvah ga lahko izklopiš.
 - **Račun** (`/prijava`): e-pošta z geslom ali Google, ime in slika, izvoz podatkov, izbris
   računa z vsemi komentarji.
@@ -170,6 +179,8 @@ je enak, le da bere pravo bazo.
 | `node test-flow.js komentarji` | samo razdelki, ki imajo v imenu to besedo |
 | `npm run shell` | prenese skupno glavo in nogo v vse strani ter osveži odtise `?v=…` v povezavah |
 | `npm run test:rules` | preizkus pravil baze v Firebase emulatorju (potrebna je Java, navodila so v datoteki) |
+| `npm run share` | slika ob deljenju `assets/deljenje.jpg` (potrebuje Playwright) |
+| `node scripts/nadzor.js <mapa>` | samodejni nadzor in kopija, ročno |
 | `npm run favicons` | ikone iz `assets/brand/mark-favicon.svg` (potrebuje Playwright) |
 
 Po **vsaki** spremembi datoteke CSS ali JS, glave (`scripts/shell/header.html`) ali noge
@@ -188,12 +199,12 @@ stran s starim slogom. `npm test` na to opozori.
 | `app.js` | skupno jedro: podatki, glava, prijava in vloge, naslovnica, arhiv |
 | `clanek.js`, `racun.js`, `nebo-stran.js` | članek s komentarji, račun, Nebo nocoj |
 | `shared.js` | pravila, ki jih uporabljajo brskalnik in strežniške funkcije (vidnost, datumi, povezave, izris besedila) |
-| `nebo.js` | astronomski izračuni |
+| `nebo.js`, `karta.js` | astronomski izračuni, izris zvezdne karte |
 | `firebase.js`, `firebase-config.js`, `auth.js` | baza in računi |
 | `consent.js`, `analytics.js`, `icons.js` | soglasje, statistika, ikone |
 | `admin.html`, `admin.js`, `admin-clanek.js`, `admin-skupnost.js`, `admin-nastavitve.js`, `editor.js`, `slike.js` | uredništvo (javne strani ga ne naložijo) |
 | `api/`, `lib/seo.js`, `vercel.json` | strežniške funkcije, naslovi in varnostne glave |
 | `css/` | `tokens` (barve, mere), `fonts`, `base`, `site`, `besedilo` (besedilo članka, tudi v urejevalniku), `admin` |
-| `assets/` | logotip, pisavi Newsreader in Inter (licenca OFL), slike, knjižnica za nebo |
+| `assets/` | logotip, pisavi Schibsted Grotesk in Newsreader (licenca OFL), slike, knjižnica za nebo, katalog zvezd |
 | `scripts/`, `test-flow.js` | lokalni strežnik, predstavitvena vsebina, orodja, preizkusi |
 | `.vercelignore` | česa Vercel ne objavi (preizkusi, orodja, slike stare podobe) |

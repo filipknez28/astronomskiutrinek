@@ -7,7 +7,7 @@
   <meta name="description" content="Uredniške novice iz vesolja v slovenščini: odkritja, rakete, planeti in opazovanje nočnega neba. Piše Filip Knez." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="author" content="Filip Knez" />
-  <meta name="theme-color" content="#06080f" />
+  <meta name="theme-color" content="#0c1830" />
   <link rel="canonical" href="https://astronomskiutrinek.top/" />
   <link rel="alternate" hreflang="sl" href="https://astronomskiutrinek.top/" />
   <meta property="og:type" content="website" />
@@ -16,11 +16,11 @@
   <meta property="og:title" content="Astronomski Utrinek — novice iz vesolja" />
   <meta property="og:description" content="Uredniške novice iz vesolja v slovenščini. Odkritja, rakete, planeti in nočno nebo." />
   <meta property="og:url" content="https://astronomskiutrinek.top/" />
-  <meta property="og:image" content="https://astronomskiutrinek.top/assets/hero.jpg" />
+  <meta property="og:image" content="https://astronomskiutrinek.top/assets/deljenje.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Astronomski Utrinek — novice iz vesolja" />
   <meta name="twitter:description" content="Uredniške novice iz vesolja v slovenščini." />
-  <meta name="twitter:image" content="https://astronomskiutrinek.top/assets/hero.jpg" />
+  <meta name="twitter:image" content="https://astronomskiutrinek.top/assets/deljenje.jpg" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="icon" href="/assets/brand/mark-favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/assets/brand/favicon-48.png" sizes="48x48" type="image/png" />
@@ -32,11 +32,12 @@
   <link rel="manifest" href="/site.webmanifest" />
   <link rel="alternate" type="application/rss+xml" title="Astronomski Utrinek" href="https://astronomskiutrinek.top/rss.xml" />
   <link rel="preload" href="/assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="/assets/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="/css/fonts.css?v=8dbde8bd15" />
-  <link rel="stylesheet" href="/css/tokens.css?v=8556ba0df8" />
-  <link rel="stylesheet" href="/css/base.css?v=9d730c6aaf" />
-  <link rel="stylesheet" href="/css/site.css?v=62ce816439" />
+  <link rel="preload" href="/assets/fonts/SchibstedGrotesk.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/SchibstedGrotesk-Ext.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/fonts.css?v=392588f120" />
+  <link rel="stylesheet" href="/css/tokens.css?v=246921e70a" />
+  <link rel="stylesheet" href="/css/base.css?v=9ebc2f8a72" />
+  <link rel="stylesheet" href="/css/site.css?v=743f4d12e4" />
   <script type="application/ld+json">
   {"@context":"https://schema.org","@graph":[{"@type":"NewsMediaOrganization","@id":"https://astronomskiutrinek.top/#organizacija","name":"Astronomski Utrinek","url":"https://astronomskiutrinek.top/","logo":{"@type":"ImageObject","url":"https://astronomskiutrinek.top/assets/brand/favicon-512.png","width":512,"height":512},"founder":{"@type":"Person","name":"Filip Knez"},"email":"filip.knez28@gmail.com","inLanguage":"sl"},{"@type":"WebSite","@id":"https://astronomskiutrinek.top/#stran","name":"Astronomski Utrinek","url":"https://astronomskiutrinek.top/","inLanguage":"sl","publisher":{"@id":"https://astronomskiutrinek.top/#organizacija"}}]}
   </script>
@@ -84,7 +85,7 @@
     <div class="container">
       <section class="lead-grid is-solo" id="top" aria-label="Glavna zgodba">
         <article class="lead" id="featuredCard">
-          <div class="lead-media"><img id="featuredImg" alt="" fetchpriority="high" /><noscript><img src="/assets/hero.jpg" alt="" /></noscript></div>
+          <div class="lead-media"><img id="featuredImg" alt="" fetchpriority="high" /></div>
           <div class="lead-body">
             <span class="kicker" id="featuredBadge">Najnovejše</span>
             <h2 class="lead-title"><a class="lead-link" id="featuredLink" href="/novice"><span id="featuredTitle">Astronomski Utrinek</span></a></h2>
@@ -101,6 +102,7 @@
         try { s = JSON.parse(localStorage.getItem("astronomski-utrinek-lead-v2")); } catch (e) { /* ignore */ }
         if (!s || !s.title) { el("featuredCard").classList.add("is-loading"); return; }
         el("featuredImg").src = s.image;
+        el("featuredImg").parentNode.classList.toggle("no-img", !s.image);
         el("featuredImg").style.cssText = s.style;
         el("featuredBadge").textContent = s.kicker;
         el("featuredTitle").textContent = s.title;
@@ -110,8 +112,6 @@
         el("top").classList.toggle("is-solo", !!s.solo);
       })();
       </script>
-
-      <section class="sky-strip hidden" id="skyStrip" aria-label="Nebo nocoj"></section>
 
       <section class="feed-section" id="feedSection">
         <div class="section-head">
@@ -180,13 +180,13 @@
 </footer>
 <!-- /shell:footer -->
 
-  <script src="/firebase-config.js?v=77c298e76a"></script>
+  <script src="/firebase-config.js?v=5dfac6d05e"></script>
   <script src="/consent.js?v=3e6b472108"></script>
   <script src="/analytics.js?v=fed99e7ba7"></script>
-  <script src="/shared.js?v=2c9e512e70"></script>
+  <script src="/shared.js?v=c913f12e6f"></script>
   <script src="/firebase.js?v=7edbb7cc7f"></script>
   <script src="/auth.js?v=bb6a8cc2e0"></script>
   <script src="/icons.js?v=db6ff4d585"></script>
-  <script src="/app.js?v=f0a77b2127"></script>
+  <script src="/app.js?v=9da78aec1d"></script>
 </body>
 </html>

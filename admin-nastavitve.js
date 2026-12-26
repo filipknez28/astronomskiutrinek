@@ -234,7 +234,7 @@ async function saveProfile(btn) {
   const next = { ...desk.rawProfile, name, role: fieldText("setRole"), ...(setup.avatar ? { avatar: setup.avatar } : {}) };
   if (!(await work(btn, () => FB.savePart("profile", cleanCopy(next))))) return;
   desk.rawProfile = next;
-  desk.profile = { ...S.DEFAULT_PROFILE, ...next };
+  desk.profile = S.profileOf(next);
   Object.assign(setup, { avatar: "", signed: "" });
   paintSettings();
   toast("Podpis je shranjen.");
@@ -327,9 +327,14 @@ function readBackup(data) {
   return parts;
 }
 async function importBackup(file) {
-  let data, parts;
-  try { data = JSON.parse(await file.text()); parts = readBackup(data); }
-  catch (e) { toast(e instanceof SyntaxError ? "Datoteke ni mogoče prebrati. Izberi kopijo, ki si jo prenesel tukaj." : e.message, { error: true }); return; }
+  let data;
+  try { data = JSON.parse(await file.text()); }
+  catch (e) { toast("Datoteke ni mogoče prebrati. Izberi kopijo, ki si jo prenesel tukaj.", { error: true }); return; }
+  restore(data);
+}
+function restore(data) {
+  let parts;
+  try { parts = readBackup(data); } catch (e) { toast(e.message, { error: true }); return; }
   $("importText").textContent = `${data.exportedAt ? `Kopija z dne ${S.formatDate(data.exportedAt, { month: "numeric" })}.` : "Kopija brez datuma."} Izberi, kaj naj se obnovi.`;
   $("importParts").innerHTML = parts.map(([key, label, n]) => `<label class="check"><input type="checkbox" value="${key}"${key === "site" ? "" : " checked"} /><span>${label}${key === "site" ? "" : ` (${nf(n)})`}</span></label>`).join("");
   $("importOver").checked = false;
@@ -351,6 +356,43 @@ async function importBackup(file) {
     if (ok) toast("Obnovljeno iz kopije.");
   };
   openDialog(d);
+}
+
+/* ---------- Samodejni nadzor ----------
+   GitHub vsak dan preveri stran in shrani objavljene članke (scripts/nadzor.js). Tu to samo preberemo. */
+const watch = { at: 0, copy: 0, domain: "", problems: 0, ids: [], ready: false };
+async function copyFile(name) {
+  const res = await fetch(`${window.BACKUP_URL}${name}?t=${Math.floor(Date.now() / 3600000)}`, { signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
+  if (!res.ok) throw new Error("Samodejne kopije trenutno ni mogoče prebrati.");
+  return res.json();
+}
+async function loadWatch() {
+  try {
+    const w = await copyFile("stanje.json");
+    Object.assign(watch, { at: Date.parse(w.preverjeno) || 0, copy: Date.parse(w.kopija) || 0, domain: w.domena || "", problems: Number(w.tezave) || 0, ids: (w.clanki || []).concat(Object.keys(w.odstranjeni || {})), ready: true });
+  } catch (e) { /* nadzor še ni tekel ali ni povezave */ }
+}
+// Nespremenjeno stanje se zapiše enkrat na teden, zato je do deset dni star zapis še svež.
+const watched = () => watch.ready && Date.now() - watch.copy < 10 * DAY_MS;
+async function restoreAuto(btn) {
+  let data = null;
+  await work(btn, async () => {
+    if (!watch.ready) await loadWatch();
+    if (!watch.ready || !watch.ids.length) throw new Error("Samodejne kopije še ni.");
+    const articles = {};
+    await pool(watch.ids.filter((id) => /^[\w-]+$/.test(id)), 4, async (id) => { const a = await copyFile(`clanki/${id}.json`); if (a) articles[id] = a; });
+    data = { exportedAt: new Date(watch.copy).toISOString(), articles, site: await copyFile("stran.json") };
+  });
+  if (data) restore(data);
+}
+/* Naslovnice s tujih strani se ob vstopu shranijo same, vsaka se poskusi enkrat na dan. */
+const COPIED_KEY = "au-tuje-slike";
+async function adoptPictures() {
+  if (!foreignCovers().length || store.get(COPIED_KEY) === S.dayOf()) return;
+  store.set(COPIED_KEY, S.dayOf());
+  try { await copyForeign(); toast("Naslovnice s tujih strani so zdaj shranjene pri tebi."); } catch (e) { /* ostane opozorilo z gumbom */ }
+  setup.health = null;
+  repaint();
 }
 
 /* ---------- Stanje ---------- */
@@ -377,7 +419,11 @@ async function paintHealth(again) {
       old: row(false, "Pravila baze so stara", "Osnutke lahko prebere kdor koli, ki pozna naslov baze. " + steps, "rules", "Kopiraj pravila"),
       open: row(false, "Baza je odprta vsem", "Kdor koli lahko prebere tudi e-naslove bralcev. Uredi takoj. " + steps, "rules", "Kopiraj pravila"),
       unknown: row(false, "Pravil baze ni bilo mogoče preveriti", "Preveri povezavo in poskusi znova.") }[setup.health],
-    row(age <= 90, "Varnostna kopija", desk.backup ? `Zadnja je z dne ${S.formatDate(desk.backup, { month: "numeric" })}.` : "Še nobena ni bila prenesena.", "backup", "Prenesi kopijo"),
+    watched() ? row(!watch.problems, "Samodejni nadzor", watch.problems ? `Najdenih težav: ${nf(watch.problems)}. Navodila so v e-pošti in v <a href="https://github.com/filipknez28/astronomskiutrinek/issues" target="_blank" rel="noopener">zadevah na GitHubu</a>.`
+      : `Stran, baza in prijava delajo. Shranjeni članki: ${nf(watch.ids.length)}, zadnjič ${S.formatDate(new Date(watch.copy), { month: "numeric" })}.`)
+      : row(false, "Samodejni nadzor", watch.ready ? `Zadnjič je tekel ${S.formatDate(new Date(watch.copy), { month: "numeric" })}. Na <a href="https://github.com/filipknez28/astronomskiutrinek/actions/workflows/nadzor.yml" target="_blank" rel="noopener">GitHubu</a> klikni Enable workflow oziroma Run workflow.` : "Prvi pregled še ni zaključen ali pa ni povezave z GitHubom."),
+    watch.domain ? row(Date.parse(watch.domain) - Date.now() > 30 * DAY_MS, "Domena", `Plačana je do ${S.formatDate(watch.domain, { month: "numeric" })}. Podaljša jo ponudnik, če imaš tam vklopljeno samodejno podaljšanje.`) : "",
+    row(watched() || age <= 90, "Popolna kopija", (desk.backup ? `Zadnja je z dne ${S.formatDate(desk.backup, { month: "numeric" })}. ` : "Še ni prenesena. ") + "Vsebuje tudi osnutke, komentarje in knjižnico slik, ki jih v samodejni ni.", "backup", "Prenesi kopijo"),
     foreign ? row(false, "Slike na tujih straneh", `Naslovnic, ki jih gosti druga stran: ${nf(foreign)}. Če jih tam umaknejo, izginejo tudi tukaj.`, "foreign", "Shrani svoje kopije")
       : row(true, "Slike", "Vse naslovnice so shranjene pri tebi."),
     row(true, "Kazalo člankov", `V kazalu: ${S.count(desk.entries.length, N_ARTICLES)}. Če se kakšen članek na strani ne prikaže prav, ga obnovi.`, "index", "Obnovi kazalo")
@@ -467,7 +513,7 @@ function paintAlerts() {
   if (local) add("local", `V tem brskalniku ${S.plural(local, IS)} ${S.count(local, N_ARTICLES)}, ki ${S.plural(local, ["ga", "ju", "jih", "jih"])} v bazi ni.`, [["local-save", "Shrani med osnutke"], ["local-drop", "Zavrzi"]]);
   if (foreign.length) add("foreign", foreign.length === 1 ? `Naslovna slika članka »${escapeHtml(titleOf(foreign[0]))}« je na tuji strani. Če jo tam umaknejo, izgine tudi tukaj.`
     : `Naslovnice, ki so na tujih straneh: ${nf(foreign.length)}. Če jih tam umaknejo, izginejo tudi tukaj.`, [["foreign", "Shrani svojo kopijo"]]);
-  if (age > 90 && desk.entries.length) add("backup", desk.backup ? `Zadnja varnostna kopija je z dne ${S.formatDate(desk.backup, { month: "numeric" })}. Čas je za novo.` : "Varnostne kopije strani še ni.", [["backup", "Prenesi kopijo"]]);
+  if (age > 90 && desk.entries.length && !watched()) add("backup", desk.backup ? `Zadnja varnostna kopija je z dne ${S.formatDate(desk.backup, { month: "numeric" })}. Čas je za novo.` : "Varnostne kopije strani še ni.", [["backup", "Prenesi kopijo"]]);
   $("deskAlerts").innerHTML = out.map(([key, text, buttons]) => `
     <div class="alert">${ico("warn")}<p>${text}</p><div class="button-row">${buttons.map(([a, label], i) => `<button type="button" class="btn btn-small${i ? " btn-ghost" : ""}" data-do="${a}">${label}</button>`).join("")}
       <button type="button" class="icon-btn" data-do="hide" data-key="${key}" title="Skrij za 30 dni" aria-label="Skrij za 30 dni">${ico("close")}</button></div></div>`).join("");
@@ -530,6 +576,7 @@ function initSettings() {
   listen("setLinkAdd", "click", () => { $("setLinks").insertAdjacentHTML("beforeend", linkRow()); $("setLinks").lastElementChild.querySelector("input").focus(); });
   listen("setLinks", "click", (e) => { const b = e.target.closest("[data-drop]"); if (b) { b.parentNode.remove(); dirty(); } });
   listen("backupBtn", "click", (e) => makeBackup(e.currentTarget));
+  listen("autoBtn", "click", (e) => restoreAuto(e.currentTarget));
   listen("importBtn", "click", () => $("importFile").click());
   listen("importFile", "change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) importBackup(f); });
   listen("healthRun", "click", () => paintHealth(true));

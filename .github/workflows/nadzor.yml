@@ -1,0 +1,62 @@
+# Vsak dan preveri stran in v vejo "kopija" shrani varnostno kopijo člankov.
+# Ko je treba kaj narediti, odpre zadevo (GitHub o njej pošlje e-pošto), in jo zapre, ko je urejeno.
+# Namenoma brez tujih dejanj (actions/…), da ni ničesar, kar bi bilo treba posodabljati.
+name: Nadzor in kopija
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+  actions: write
+concurrency: nadzor
+jobs:
+  nadzor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Prenesi kodo in zadnjo kopijo
+        run: |
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
+          git clone -q --depth 1 --branch "$BRANCH" "$url" koda
+          if git ls-remote --exit-code --heads "$url" kopija > /dev/null; then
+            git clone -q --depth 1 --branch kopija "$url" kopija
+          else
+            git init -q -b kopija kopija
+            git -C kopija remote add origin "$url"
+          fi
+      - name: Preveri stran in pripravi kopijo
+        run: node koda/scripts/nadzor.js kopija izid.md
+      - name: Shrani kopijo
+        run: |
+          cd kopija
+          git add -A
+          # Samo nov čas pregleda shranimo enkrat na teden, vsebino pa takoj.
+          last=$(git log -1 --format=%ct 2> /dev/null || echo 0)
+          if git diff --cached --quiet -- . ':!stanje.json' && [ $(( $(date +%s) - last )) -lt 561600 ]; then exit 0; fi
+          git -c user.name="Nadzor strani" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Kopija $(date +%F)"
+          git push -q origin kopija
+      - name: Sporoči, če je treba kaj narediti
+        run: |
+          title="Stran potrebuje pozornost"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --author "app/github-actions" --json number --jq '.[0].number // empty')
+          if [ -s izid.md ]; then
+            if [ -z "$number" ]; then
+              gh issue create --title "$title" --body-file izid.md --assignee "$OWNER"
+            elif [ "$(gh issue view "$number" --json body --jq .body | tr -d '\r')" != "$(cat izid.md)" ]; then
+              gh issue edit "$number" --body-file izid.md
+              gh issue comment "$number" --body-file izid.md
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --comment "Vse je spet v redu."
+          fi
+      - name: Ostani vklopljen
+        if: always()
+        # GitHub urnik izklopi po 60 dneh brez sprememb v repozitoriju; ta klic šteje znova.
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/nadzor.yml/enable"

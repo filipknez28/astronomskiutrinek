@@ -86,8 +86,8 @@ function initSkyPage() {
     const at = (d) => Math.min(100, Math.max(0, ((d - n.set) / span) * 100));
     const pct = (d) => at(d).toFixed(2) + "%";
     // Ozadje je nebo od zahoda do vzhoda: žar, mrak, tema, zora.
-    const stops = [["#5c3a2c", n.set], ["#38314f", n.civil[0]], ["#182246", n.nautical[0]], ["#0a0f22", n.dark[0]],
-      ["#0a0f22", n.dark[1]], ["#16264c", n.nautical[1]], ["#31405f", n.civil[1]], ["#5d4838", n.rise]].filter(([, d]) => d);
+    const stops = [["#7a5240", n.set], ["#4a4569", n.civil[0]], ["#1f3566", n.nautical[0]], ["#0a1630", n.dark[0]],
+      ["#0a1630", n.dark[1]], ["#1f3566", n.nautical[1]], ["#45557c", n.civil[1]], ["#7d6250", n.rise]].filter(([, d]) => d);
     const hours = [];
     const step = span > 11 * 3600000 ? 2 : 1;
     for (let t = Math.ceil(n.set / 3600000) * 3600000; t < +n.rise; t += 3600000) {
@@ -119,6 +119,13 @@ function initSkyPage() {
     $("skyOut").textContent = out.length ? `To noč ne ${out.length === 1 ? "bo" : out.length === 2 ? "bosta" : "bodo"} ${visible(out)}: ${S.listed(out)}. Preblizu Sonca ${out.length === 1 ? "je" : out.length === 2 ? "sta" : "so"} ali prenizko nad obzorjem.` : "";
   }
 
+  let karta = null;
+  function drawChart(n) {
+    if (!window.AUKarta) return;
+    const c = N.chart(new Date(), n, place);
+    if (karta) karta.set(c); else karta = window.AUKarta.mount($("skyChart"), c);
+  }
+
   function draw() {
     const n = nightOf(day), tonight = !day;
     const m = N.moon(new Date(), n, place), list = N.planets(n, place);
@@ -129,6 +136,7 @@ function initSkyPage() {
     $("skyMoon").innerHTML = bigMoon(m.p);
     $("skyMoonText").innerHTML = `<strong>${escapeHtml(m.name)}</strong> osvetljena ${m.lit}\u00a0%`;
     drawNight(n, m, list, tonight);
+    drawChart(n);
     $("skyToday").disabled = tonight;
     const q = new URLSearchParams();
     if (known(place.name) && place !== N.PLACES[0]) q.set("kraj", place.name);

@@ -9,11 +9,12 @@
   const SITE = "https://astronomskiutrinek.top";
   const SITE_NAME = "Astronomski Utrinek";
   const ZONE = "Europe/Ljubljana";
-  const HERO = "/assets/hero.jpg";
+  const HERO = "/assets/deljenje.jpg"; // slika ob deljenju, če je članek nima
   const OFFICIAL_ID = "official-utrednistvo"; // avtor uradnih odgovorov uredništva
   const FACE = "/assets/brand/favicon-96.png"; // obraz ob komentarju, če bralec svojega nima
 
-  const DEFAULT_PROFILE = { name: "Filip Knez", role: "Urednik", avatar: "/assets/filip-knez.jpg" };
+  const DEFAULT_PROFILE = { name: "Filip Knez", role: "Urednik", avatar: "/assets/brand/urednik.png" };
+  const OLD_LOGO = "1cjmcaj"; // odtis prejšnjega logotipa, ki je v bazi še shranjen kot slika urednika
   const DEFAULT_CATEGORIES = ["Vesolje", "Planeti", "Rakete", "Opazovanje", "Raziskave"];
   const DEFAULT_SETTINGS = {
     email: "filip.knez28@gmail.com",
@@ -165,6 +166,12 @@
   /* Naloženo sliko (v bazi je base64) stran bere z naslova /slika/{id}, da jo brskalnik predpomni. */
   function pictureUrl(id, src, part) {
     return isData(src) ? "/slika/" + encodeURIComponent(id) + (part ? "/" + part : "") + "?v=" + stamp(src) : rooted(src);
+  }
+  /* Podpis urednika. Prejšnji logotip zamenja sedanji, vsaka druga naložena slika ostane. */
+  function profileOf(raw) {
+    const p = { ...DEFAULT_PROFILE, ...(raw || {}) };
+    if (!p.avatar || (isData(p.avatar) && stamp(p.avatar) === OLD_LOGO)) p.avatar = DEFAULT_PROFILE.avatar;
+    return p;
   }
   function focusOf(a) {
     const num = (v, d) => (v == null || v === "" || isNaN(Number(v)) ? d : Number(v));
@@ -318,14 +325,14 @@
      Vhod so zapisi iz baze; »articles« je rezerva, dokler kazala še ni. */
   function publicSite(raw, now) {
     const src = raw || {};
-    const p = { ...DEFAULT_PROFILE, ...(src.profile || {}) };
+    const p = profileOf(src.profile);
     const c = src.categories || {};
     const categories = normalizeCats(Array.isArray(c) ? c : c.items);
     const list = src.index
       ? Object.entries(src.index).filter(([, a]) => a && typeof a === "object").map(([id, a]) => ({ ...a, id }))
       : (src.articles || []).map((a) => indexEntry(a));
     return {
-      profile: { name: p.name, role: p.role, avatar: pictureUrl("urednik", p.avatar) || DEFAULT_PROFILE.avatar },
+      profile: { name: p.name, role: p.role, avatar: pictureUrl("urednik", p.avatar) },
       categories,
       navHidden: normalizeHidden(c.navHidden, categories),
       settings: normalizeSettings(src.settings),
@@ -399,7 +406,7 @@
     esc, fold, plain, wordCount, minutes, plural, count, listed, safeUrl, faceOf,
     slugify, articlePath, catsOf, withCats, stateOf, isPublic, publishedAt, publishedMs, newestFirst,
     isDay, formatDate, dayOf, ago,
-    isData, stamp, pictureUrl, focusOf, focusStyle,
+    isData, stamp, pictureUrl, profileOf, focusOf, focusStyle,
     indexEntry, inIndex, searchWords, contentHtml, inlinePictures,
     categoryName, normalizeCats, normalizeHidden, normalizeSettings, publicSite,
     imageTag, cardHtml, sideItemHtml,

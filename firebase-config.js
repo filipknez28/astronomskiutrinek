@@ -9,6 +9,8 @@ window.FIREBASE_CONFIG = {
   appId: "1:265975338714:web:2c991d7dde0b852d4277e3",
   measurementId: "G-MC6BYYG33W"
 };
+/* Samodejna kopija člankov: veja "kopija" v repozitoriju (scripts/nadzor.js). */
+window.BACKUP_URL = "https://raw.githubusercontent.com/filipknez28/astronomskiutrinek/kopija/";
 window.SITE_URL = "https://astronomskiutrinek.top";
 
 /* Urednik — cel portal (nadzorna plošča) se odpri samo tem računom. */

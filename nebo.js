@@ -1,8 +1,7 @@
 /* Nebo nocoj: Sonce, Luna, planeti in dogodki, izračunani za izbrani kraj.
    Računa knjižnica Astronomy Engine (assets/vendor, licenca MIT), brez zunanjih storitev
    in brez letnice v kodi, zato podatki veljajo tudi čez več let.
-   V brskalniku nariše stran nebo.html, strežnik (api/podatki.js) pa iz iste datoteke
-   dobi kratek povzetek za naslovnico. */
+   Uporablja jo stran nebo.html. */
 (function (root, make) {
   if (typeof module === "object" && module.exports) {
     module.exports = make(require("./assets/vendor/astronomy-2.1.19.min.js"), require("./shared.js"));
@@ -279,19 +278,24 @@
       .filter((e) => e.date >= new Date(+from - DAY / 2) && e.date <= to).sort((a, b) => a.date - b.date);
   }
 
-  /* Kratek povzetek za naslovnico: Luna, tema, planeti in naslednji dogodek. */
-  function brief(now) {
-    const place = PLACES[0], n = night(now, place), m = S.moonPhase(moonTime(now, n));
-    const seen = planets(n, place).filter((p) => p.visible && !p.aid);
-    const coming = events(now, 45, place);
-    const next = coming.find((e) => /^(roj|mrk|planet)$/.test(e.kind)) || coming[0];
+  /* Lege za zvezdno karto (karta.js): na začetku in koncu noči, vmes jih karta poravna sama.
+     start: ura, ki jo karta pokaže najprej (zdaj, če je noč, sicer ob devetih oziroma v mraku). */
+  function chart(now, n, place) {
+    const obs = observer(place), round = (x) => Math.round(x * 100) / 100;
+    const spot = (body, t) => { const e = A.Equator(body, t, obs, false, true); return [round(e.ra * 15), round(e.dec)]; };
+    const STEP = 5 * MIN, first = Math.floor(n.set / STEP) * STEP, last = Math.ceil(n.rise / STEP) * STEP; // drsnik gre po pet minut
+    const path = (body) => ({ from: spot(body, new Date(first)), to: spot(body, new Date(last)) });
+    const mid = new Date((+n.set + +n.rise) / 2);
+    const nine = Date.parse(S.dayOf(n.set) + "T20:00:00Z") - (hourOf(new Date(S.dayOf(n.set) + "T20:00:00Z")) - 21) * HOUR;
+    const live = now > +n.set + 30 * MIN && now < +n.rise - 30 * MIN;
     return {
-      day: S.dayOf(n.set), place: place.name, moon: { name: m.name, lit: m.lit, p: Math.round(m.p * 1000) / 1000 },
-      dark: hm(n.dark[0]), dawn: hm(n.dark[1]),
-      planets: seen.map((p) => ({ name: p.name, part: p.part })),
-      next: next ? { title: next.title, date: next.date.toISOString(), when: next.when || "" } : null
+      place: place.name, lat: place.lat, lon: place.lon, set: first, rise: last,
+      start: Math.round((live ? +now : Math.min(Math.max(nine, +n.set + 75 * MIN), +mid)) / STEP) * STEP,
+      sun: path("Sun"),
+      bodies: [{ name: "Luna", p: Math.round(S.moonPhase(moonTime(now, n)).p * 1000) / 1000, ...path("Moon") }].concat(
+        PLANETS.filter((p) => !p.aid).map((p) => ({ name: p.name, tone: p.tone, mag: round(A.Illumination(p.body, mid).mag), ...path(p.body) })))
     };
   }
 
-  return { PLACES, PLANETS, night, planets, planetText, moon, phases, events, brief, hm, nightLabel };
+  return { PLACES, PLANETS, night, planets, planetText, moon, phases, events, chart, hm, nightLabel };
 });
