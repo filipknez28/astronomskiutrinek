@@ -120,7 +120,7 @@
 .side-thumb { aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-sm); background: var(--surface); }
 .side-thumb img { width: 100%; height: 100%; object-fit: cover; }
 
-/* ===== Zvezdna karta: naslovnica stoji na obzorju ===== */
+/* ===== Zvezdna karta (stran Nebo nocoj) ===== */
 .karta { position: relative; }
 .karta canvas { display: block; width: 100%; height: clamp(320px, 50vh, 480px); background: linear-gradient(#0a1630, #1e345e); cursor: grab; touch-action: pan-y; }
 .karta canvas:active { cursor: grabbing; }
@@ -134,21 +134,7 @@
 .karta-time { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; font-size: 0.86rem; color: var(--muted);  }
 .karta-time input { flex: 1; min-width: 0; height: 34px; margin: 0; background: none; accent-color: var(--accent); cursor: pointer; }
 .karta-now { flex: none; min-width: 3.2em; text-align: right; font-size: 1.24rem; font-weight: 700;  }
-.sky-now { position: relative; border-bottom: 1px solid var(--line); }
-.karta-text { position: absolute; top: 0; left: 0; right: 0; padding-top: 26px; pointer-events: none; }
-.karta-text > div { width: fit-content; text-shadow: 0 0 5px rgba(8, 18, 42, .8), 0 0 16px rgba(8, 18, 42, .7); }
-.karta-text h2 { font-size: clamp(1.7rem, 3vw, 2.3rem); letter-spacing: -0.025em; }
-.karta-text a { pointer-events: auto; }
-.karta-text a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
-.karta-text p { margin-top: 6px; font-size: 0.95rem; color: var(--ink-2); }
-.karta.hidden + .karta-text { position: static; }
 .karta-wide { margin-bottom: 44px; }
-
-/* Povzetek noči pod karto */
-.sky-link { display: flex; flex-wrap: wrap; gap: 10px 44px; padding: 14px 0 20px; border-top: 1px solid var(--line); }
-.sky-item { font-size: 0.95rem; line-height: 1.45; color: var(--ink); }
-.sky-item small { display: block; font-size: 0.82rem; color: var(--muted); }
-.sky-link:hover .sky-item { color: var(--accent-strong); }
 
 /* ===== Naslov razdelka in iskanje ===== */
 .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 40px 0 22px; }
@@ -609,9 +595,6 @@
   .karta-time { order: 3; flex-basis: 100%; }
   .karta-now { margin-left: auto; }
   .karta-sides button { width: 44px; height: 40px; }
-  .karta-text { padding-top: 18px; }
-  .sky-link { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
-  .sky-item.is-wide { grid-column: 1 / -1; }
 }
 
 /* Najožji telefoni: na koncu, da jih širša pravila ne povozijo */

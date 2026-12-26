@@ -477,37 +477,6 @@ function renderRails(above) {
   if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
 }
 
-/* Nebo nocoj: zvezdna karta (karta.js) in pod njo povzetek noči. Podatke izračuna strežnik
-   (nebo.js) in so del /podatki.json, zato je vrh naslovnice vsak večer drugačen sam od sebe. */
-let karta = null;
-function renderSky() {
-  const box = $("skyStrip");
-  if (!box) return;
-  const sky = site.sky;
-  const fresh = sky && Math.abs(Date.parse(sky.day) - Date.parse(S.dayOf())) <= 86400000;
-  show(box, !!fresh && site.settings.nebo);
-  const chart = fresh && sky.chart, live = !!chart && chart.rise > Date.now();
-  // Med nalaganjem ostane prostor za karto, da se novice pod njo ne premaknejo.
-  show($("skyNow"), site.settings.nebo && (!!fresh || siteState === "loading"));
-  show($("skyChart"), live || siteState === "loading");
-  if (live && window.AUKarta) {
-    if (karta) karta.set(chart); else karta = AUKarta.mount($("skyChart"), chart);
-    $("skyNowText").textContent = `${sky.place}, ${S.formatDate(sky.day)}`;
-  }
-  if (!fresh) return;
-  const parts = {};
-  sky.planets.forEach((p) => { (parts[p.part] = parts[p.part] || []).push(p.name); });
-  const planets = Object.keys(parts).map((k) => `${S.listed(parts[k])} ${k}`).join(", ");
-  const item = (label, value, cls) => (value ? `<span class="sky-item${cls || ""}"><small>${escapeHtml(label)}</small>${escapeHtml(value)}</span>` : "");
-  box.innerHTML = `
-    <a class="sky-link" href="/nebo">
-      ${item("Luna", `${sky.moon.name}, ${sky.moon.lit}\u00a0%`)}
-      ${item("Prava tema", sky.dark && `${sky.dark}–${sky.dawn}`)}
-      ${item("Planeti", planets, " is-wide")}
-      ${sky.next ? item(sky.next.title, S.formatDate(sky.next.date, { year: undefined })) : ""}
-    </a>`;
-}
-
 /* Rubrika in iskanje sta v naslovu strani, zato ju lahko deliš, tipka nazaj pa ju razveljavi. */
 function feedUrl() {
   const q = new URLSearchParams();
@@ -557,7 +526,7 @@ function initFeed() {
     setFeed({ cat: chip.dataset.filter });
     window.scrollTo({ top: 0, behavior: smooth() });
   });
-  return loadSite(() => { renderLead(); renderSky(); renderFeed(); });
+  return loadSite(() => { renderLead(); renderFeed(); });
 }
 
 /* O strani: besedilo iz nastavitev, če ga je urednik zamenjal. */

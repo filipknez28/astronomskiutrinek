@@ -99,14 +99,12 @@ objavi pravila.
 
 ## Javna stran
 
-- **Zvezdna karta** na vrhu naslovnice in na `/nebo`: pravo nebo za ta večer, z drsnikom za uro in
-  štirimi smermi pogleda. Vsak dan se izračuna sama, zato je vrh strani svež tudi brez novih člankov.
 - **Naslovnica** (`/`) in **arhiv** (`/novice`, rubrika `?k=`, iskanje `?q=`). Iskanje ne loči
   velikih črk in strešic in išče tudi po besedilih člankov.
 - **Članek** (`/novica/{id}/{opis}`) s podpisom, viri, deljenjem, tiskanjem, sorodnimi
   članki in komentarji.
-- **Nebo nocoj** (`/nebo`): Sonce, Luna, planeti in dogodki za izbrani kraj in noč. Vse
-  izračuna brskalnik (Astronomy Engine), brez zunanjih storitev in brez vpisanih letnic,
+- **Nebo nocoj** (`/nebo`): zvezdna karta z drsnikom za uro in smermi pogleda, Sonce, Luna,
+  planeti in dogodki za izbrani kraj in noč. Vse izračuna brskalnik (Astronomy Engine), brez zunanjih storitev in brez vpisanih letnic,
   zato ga ni treba posodabljati. V nastavitvah ga lahko izklopiš.
 - **Račun** (`/prijava`): e-pošta z geslom ali Google, ime in slika, izvoz podatkov, izbris
   računa z vsemi komentarji.

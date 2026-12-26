@@ -254,7 +254,7 @@ const tests = {
       check(`${id}: 404 in brez naslova v odgovoru`, x.r.status === 404 && /noindex/.test(x.t + x.r.headers.get("x-robots-tag")) && !/Kvadrantidi januarja|zakrije Plejade/.test(x.t));
     }
     const data = await page("/podatki.json"), json = JSON.parse(data.t);
-    check("podatki strani: le javni članki, brez besedil, slik in e-naslovov bralcev", json.articles.length === 24 && !/demo-osnutek|demo-nacrt|"content"|data:image|@example\.com/.test(data.t) && !!json.sky, data.t.length);
+    check("podatki strani: le javni članki, brez besedil, slik in e-naslovov bralcev", json.articles.length === 24 && !/demo-osnutek|demo-nacrt|"content"|data:image|@example\.com/.test(data.t) && !json.sky, data.t.length);
     const xml = async (u) => { const x = await page(u), w = new JSDOM(x.t, { contentType: "application/xml" }).window.document; return { ...x, w }; };
     const map = await xml("/sitemap.xml"), news = await xml("/sitemap-news.xml"), rss = await xml("/rss.xml");
     check("zemljevid strani", map.w.querySelectorAll("url").length >= 24 + 5 && map.t.includes(S.SITE + ARTICLE) && map.t.includes("/zasebnost") && map.t.includes("/nebo") && !/osnutek|nacrt/.test(map.t), map.w.querySelectorAll("url").length);
@@ -273,7 +273,7 @@ const tests = {
   async "Zvezdna karta in samodejna kopija"() {
     const K = require("./karta.js"), N = require("./nebo.js"), A = require("./assets/vendor/astronomy-2.1.19.min.js");
     for (const day of ["2026-12-26T09:00:00Z", "2027-06-21T12:00:00Z", "2031-10-26T10:00:00Z"]) {
-      const c = N.brief(new Date(day)).chart, t = c.start, f = (t - c.set) / (c.rise - c.set), obs = new A.Observer(c.lat, c.lon, 300);
+      const at = new Date(day), c = N.chart(at, N.night(at, N.PLACES[0]), N.PLACES[0]), t = c.start, f = (t - c.set) / (c.rise - c.set), obs = new A.Observer(c.lat, c.lon, 300);
       const off = [["Luna", "Moon"], ["Venera", "Venus"], ["Jupiter", "Jupiter"], ["Saturn", "Saturn"]].map(([name, body]) => {
         const b = c.bodies.find((x) => x.name === name), turn = ((b.to[0] - b.from[0] + 540) % 360) - 180;
         const [alt, az] = K.altaz(b.from[0] + turn * f, b.from[1] + (b.to[1] - b.from[1]) * f, K.sidereal(t, c.lon), c.lat);
@@ -320,9 +320,7 @@ const tests = {
     check("glavna zgodba je izbor urednika", b.text("#featuredTitle").includes("Perseverance") && /^\/novica\/demo-003\//.test(b.$("#featuredTitle").closest("a") ? b.$("#featuredTitle").closest("a").getAttribute("href") : b.$("a[href^='/novica/demo-003']").getAttribute("href")));
     check("vsak članek je na naslovnici le enkrat", ids.length >= 7 && new Set(ids).size === ids.length && !ids.includes("demo-003"), ids);
     check("rubrike v glavi", b.$$("#chips a").map((x) => x.textContent.trim()).join() === "Vse novice,Vesolje,Planeti,Rakete,Opazovanje,Raziskave", b.text("#chips"));
-    check("pas z nebom nocoj", b.seen("#skyStrip") && /Luna/i.test(b.text("#skyStrip")), b.text("#skyStrip"));
-    b.w.eval(`site.sky = { ...site.sky, next: null, planets: [["Merkur", "proti jutru"], ["Venera", "proti jutru"], ["Mars", "proti jutru"], ["Saturn", "zvečer"]].map(([name, part]) => ({ name, part })) }; renderSky();`);
-    check("pas našteje planete in izpusti dogodek, če ga ni", /Merkur, Venera in Mars proti jutru, Saturn zvečer$/.test(b.text("#skyStrip").trim()), b.text("#skyStrip"));
+    check("na naslovnici so samo novice, nebo je na svojem zavihku", !b.$("canvas") && !/Prava tema/.test(b.text("main")) && !!b.$('.site-header a[href="/nebo"]'), b.text("main").slice(0, 200));
     check("nič ne gre na tuje strežnike", b.outside.length === 0, b.outside);
     const menu = () => b.$(".site-header").classList.contains("nav-open") && b.d.body.classList.contains("nav-lock") && b.$(".nav-toggle").getAttribute("aria-expanded") === "true";
     b.click(".nav-toggle"); const opened = menu(); b.key("body", "Escape");

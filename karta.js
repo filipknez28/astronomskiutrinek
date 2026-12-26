@@ -1,7 +1,6 @@
 /* Zvezdna karta: pogled od obzorja navzgor za izbrani kraj in uro.
-   Zvezde so iz kataloga assets/zvezde-1.json, lege Sonca, Lune in planetov izračuna nebo.js
-   (na naslovnici jih strežnik doda v /podatki.json). Tu je le vrtenje neba, zato karta ne
-   potrebuje zunanjih storitev in ne zastara.
+   Zvezde so iz kataloga assets/zvezde-1.json, lege Sonca, Lune in planetov izračuna nebo.js.
+   Tu je le vrtenje neba, zato karta ne potrebuje zunanjih storitev in ne zastara.
    Uporaba: const k = AUKarta.mount(element, karta); k.set(novaKarta) */
 (function (w) {
   const RAD = Math.PI / 180, MIN = 60000, STEP = 5 * MIN;
@@ -102,8 +101,6 @@
         ctx.fillStyle = color;
         ctx.fillText(text, left, y);
       };
-      const over = root.parentElement && root.parentElement.querySelector(".karta-text > div"); // napis čez karto
-      if (over) { const a = over.getBoundingClientRect(), b = canvas.getBoundingClientRect(); taken.push([0, 0, a.right - b.left + 12, a.bottom - b.top + 8]); }
 
       if (stars) {
         ctx.strokeStyle = `rgba(160,186,232,${0.34 * dark})`;

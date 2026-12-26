@@ -1,8 +1,7 @@
 /* Nebo nocoj: Sonce, Luna, planeti in dogodki, izračunani za izbrani kraj.
    Računa knjižnica Astronomy Engine (assets/vendor, licenca MIT), brez zunanjih storitev
    in brez letnice v kodi, zato podatki veljajo tudi čez več let.
-   V brskalniku nariše stran nebo.html, strežnik (api/podatki.js) pa iz iste datoteke
-   dobi kratek povzetek za naslovnico. */
+   Uporablja jo stran nebo.html. */
 (function (root, make) {
   if (typeof module === "object" && module.exports) {
     module.exports = make(require("./assets/vendor/astronomy-2.1.19.min.js"), require("./shared.js"));
@@ -279,7 +278,6 @@
       .filter((e) => e.date >= new Date(+from - DAY / 2) && e.date <= to).sort((a, b) => a.date - b.date);
   }
 
-  /* Kratek povzetek za naslovnico: Luna, tema, planeti in naslednji dogodek. */
   /* Lege za zvezdno karto (karta.js): na začetku in koncu noči, vmes jih karta poravna sama.
      start: ura, ki jo karta pokaže najprej (zdaj, če je noč, sicer ob devetih oziroma v mraku). */
   function chart(now, n, place) {
@@ -299,19 +297,5 @@
     };
   }
 
-  function brief(now) {
-    const place = PLACES[0], n = night(now, place), m = S.moonPhase(moonTime(now, n));
-    const seen = planets(n, place).filter((p) => p.visible && !p.aid);
-    const coming = events(now, 45, place);
-    const next = coming.find((e) => /^(roj|mrk|planet)$/.test(e.kind)) || coming[0];
-    return {
-      day: S.dayOf(n.set), place: place.name, moon: { name: m.name, lit: m.lit, p: Math.round(m.p * 1000) / 1000 },
-      dark: hm(n.dark[0]), dawn: hm(n.dark[1]),
-      planets: seen.map((p) => ({ name: p.name, part: p.part })),
-      next: next ? { title: next.title, date: next.date.toISOString(), when: next.when || "" } : null,
-      chart: chart(now, n, place)
-    };
-  }
-
-  return { PLACES, PLANETS, night, planets, planetText, moon, phases, events, chart, brief, hm, nightLabel };
+  return { PLACES, PLANETS, night, planets, planetText, moon, phases, events, chart, hm, nightLabel };
 });
