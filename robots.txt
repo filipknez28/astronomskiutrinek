@@ -2,8 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /admin.html
-Disallow: /prijava
-Disallow: /prijava.html
 Disallow: /api/
 
 Sitemap: https://astronomskiutrinek.top/sitemap.xml

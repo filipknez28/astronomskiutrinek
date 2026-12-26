@@ -87,7 +87,6 @@ async function loadSite(paint) {
 }
 
 const findEntry = (id) => site.articles.find((a) => a.id === id) || null;
-const newsLabel = (n) => S.count(n, ["novica", "novici", "novice", "novic"]);
 
 /* ---------- Glava in noga ---------- */
 /* Vse, kar je odvisno od podatkov strani in je enako na vsaki strani. */
@@ -112,7 +111,7 @@ function paintSite() {
   paintMoon();
   paintNotice();
 }
-const catUrl = (name) => (name ? "/novice?k=" + encodeURIComponent(name) : "/novice");
+const catUrl = S.catUrl;
 
 /* Rubrike v glavi. V arhivu filtrirajo na mestu, drugod vodijo v arhiv. */
 function paintChips() {
@@ -329,17 +328,18 @@ function initTermsGate() {
 }
 
 /* ---------- Naslovnica in arhiv ---------- */
-const FEED_PAGE = 9;
-const SIDE_FROM = 6; // od toliko novic naprej ima naslovnica ob glavni zgodbi seznam
+const FEED_PAGE = S.FEED_PAGE;
 const feed = { cat: "", query: "", limit: FEED_PAGE, words: null };
 
-const leadStory = () => site.articles.find((a) => a.featured) || site.articles[0] || null;
-const plainView = () => !feed.cat && !feed.query;
-function sideStories() {
-  const lead = leadStory();
-  return site.articles.length < SIDE_FROM ? [] : site.articles.filter((a) => a.id !== lead.id).slice(0, 4);
+/* Novice so običajno že v HTML (api/stran.js). Če je vsebina enaka, je ne rišemo znova. */
+function fill(el, html) {
+  if (el.dataset.html === html) return;
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  if (t.innerHTML.trim() !== el.innerHTML.trim()) el.innerHTML = html;
+  el.dataset.html = html;
 }
-
+const plainView = () => !feed.cat && !feed.query;
 /* Iskanje ne loči velikih črk in strešic. Besede iz besedil člankov se naložijo šele,
    ko bralec prvič išče; do takrat iščemo po naslovu, povzetku in rubrikah. */
 const searchTexts = new WeakMap();
@@ -363,13 +363,13 @@ function loadWords() {
 function renderFeed() {
   const grid = $("feed");
   if (!grid) return;
-  const list = site.articles.filter(matches);
+  const list = site.articles.filter(matches), front = S.frontPage(site.articles);
   // Na naslovnici glavne zgodbe in seznama ob njej v mreži ne ponavljamo.
-  const above = PAGE === "home" && plainView() && leadStory() ? [leadStory()].concat(sideStories()).map((a) => a.id) : [];
+  const above = PAGE === "home" && plainView() && front.lead ? [front.lead].concat(front.side).map((a) => a.id) : [];
   const rest = list.filter((a) => !above.includes(a.id));
   const shown = rest.slice(0, feed.limit);
   const html = shown.map(S.cardHtml).join("");
-  if (grid.dataset.html !== html) { grid.innerHTML = html; grid.dataset.html = html; }
+  fill(grid, html);
   show($("feedMore"), rest.length > shown.length);
   show($("feedSection"), !(above.length && !rest.length));
 
@@ -378,10 +378,10 @@ function renderFeed() {
   if (info) {
     info.textContent = waiting ? "Nalagam novice …"
       : feed.query ? (list.length ? `${S.count(list.length, ["zadetek", "zadetka", "zadetki", "zadetkov"])} za »${feed.query}«` : "")
-      : PAGE === "news" && list.length ? newsLabel(list.length) : "";
+      : PAGE === "news" && list.length ? S.newsLabel(list.length) : "";
   }
   if ($("feedTitle")) $("feedTitle").textContent = feed.cat || "Novice";
-  if (PAGE === "news") document.title = `${feed.cat || "Novice"} — ${S.SITE_NAME}`;
+  if (PAGE === "news") document.title = S.archiveTitle(feed.cat);
   if (list.length || waiting) show($("feedStatus"), false);
   else renderEmpty();
   renderRails(above.concat(shown.map((a) => a.id)));
@@ -422,23 +422,16 @@ function renderEmpty() {
   show(box, true);
 }
 
-/* Glavna zgodba: ročno označena v uredništvu, sicer najnovejša. Zadnjo si zapomnimo,
-   da jo skripta v index.html ob naslednjem obisku nariše takoj. */
+/* Glavno zgodbo si zapomnimo: če je strežnik ne izpiše, jo skripta v predloge/naslovnica.html
+   ob naslednjem obisku nariše takoj. */
 const LEAD_KEY = "astronomski-utrinek-lead-v2";
 function renderLead() {
   const card = $("featuredCard");
   if (!card) return;
-  const a = leadStory();
+  const { lead: a, side: stories } = S.frontPage(site.articles);
   if (!a && siteState === "loading") return;
   card.classList.remove("is-loading");
-  const lead = a ? {
-    title: a.title, summary: a.summary || "", href: S.articlePath(a), image: a.image || "", style: S.focusStyle(a),
-    kicker: a.featured ? "Izbor urednika" : S.catsOf(a)[0] || "Najnovejše",
-    meta: `${a.author || site.profile.name}, ${S.formatDate(S.publishedAt(a))}`, solo: !sideStories().length
-  } : {
-    title: S.SITE_NAME, summary: "Uredniške novice iz vesolja v slovenščini: odkritja, izstrelitve, planeti in nočno nebo.",
-    href: "/o-strani", image: "", style: "", kicker: "Novice iz vesolja", meta: "", solo: true
-  };
+  const lead = S.leadView(site);
   const img = $("featuredImg");
   const bare = (yes) => img.parentElement.classList.toggle("no-img", yes);
   bare(!lead.image);
@@ -455,10 +448,8 @@ function renderLead() {
   if (a) store.set(LEAD_KEY, lead); else store.drop(LEAD_KEY);
 
   const side = $("latestSide");
-  const stories = sideStories();
   side.parentElement.classList.toggle("is-solo", !stories.length);
-  const html = stories.length ? '<h2 class="side-head">Zadnje novice</h2>' + stories.map(S.sideItemHtml).join("") : "";
-  if (side.dataset.html !== html) { side.innerHTML = html; side.dataset.html = html; }
+  fill(side, S.sideHtml(stories));
   show(side, stories.length > 0);
 }
 
@@ -474,7 +465,7 @@ function renderRails(above) {
         <div class="news-grid">${items.map(S.cardHtml).join("")}</div>
       </section>`;
   }).filter(Boolean).slice(0, 3).join("");
-  if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+  fill(box, html);
 }
 
 /* Rubrika in iskanje sta v naslovu strani, zato ju lahko deliš, tipka nazaj pa ju razveljavi. */
@@ -526,7 +517,13 @@ function initFeed() {
     setFeed({ cat: chip.dataset.filter });
     window.scrollTo({ top: 0, behavior: smooth() });
   });
-  return loadSite(() => { renderLead(); renderFeed(); });
+  // Kar je izpisal strežnik, ostane, dokler ne pridejo sveži podatki.
+  const served = !!$("glavno").dataset.served;
+  return loadSite(() => {
+    if (served && siteState !== "ready") return;
+    renderLead();
+    renderFeed();
+  });
 }
 
 /* O strani: besedilo iz nastavitev, če ga je urednik zamenjal. */

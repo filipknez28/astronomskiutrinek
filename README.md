@@ -151,6 +151,7 @@ objavo (stran ga ne pokaže, kdor pozna bazo, ga lahko prebere), besedilo pa ne.
 | Naslov | Datoteka | Kaj vrne |
 | --- | --- | --- |
 | `/novica/{id}/{opis}` | `api/clanek.js` | članek z naslovom, sliko, opisom in besedilom v HTML, da ga prav vidijo iskalniki in družbena omrežja; osnutki in prihodnje objave so 404 |
+| `/`, `/novice`, `/nebo` | `api/stran.js` | izpis novic, rubrik in neba v HTML, da jih berejo tudi iskalniki in pajki umetne inteligence, ki ne zaganjajo skript |
 | `/podatki.json` | `api/podatki.js` | podatki za naslovnico in arhiv v enem odgovoru, ki ga hrani Vercelov rob |
 | `/slika/{id}` | `api/slika.js` | slike iz baze kot prave datoteke |
 | `/sitemap.xml`, `/sitemap-news.xml` | `api/sitemap.js` | zemljevid strani in Google News (zadnjih 48 ur) |
@@ -189,13 +190,14 @@ stran s starim slogom. `npm test` na to opozori.
 
 Če boš kdaj posodabljal knjižnici: Firebase je naveden v `firebase.js`, `prijava.html` in
 `admin.html` (povsod ista različica), Astronomy Engine je v `assets/vendor` in je naveden v
-`nebo.js` in `nebo.html`. Stari različici delujeta naprej, zato posodobitev ni nujna.
+`nebo.js` in `predloge/nebo.html`. Stari različici delujeta naprej, zato posodobitev ni nujna.
 
 ## Datoteke
 
 | Datoteke | Vsebina |
 | --- | --- |
-| `index.html`, `novice.html`, `clanek.html`, `nebo.html`, `prijava.html`, `o-strani.html`, `pogoji.html`, `zasebnost.html`, `404.html` | javne strani |
+| `predloge/`: `naslovnica`, `novice`, `nebo` | predloge za `/`, `/novice` in `/nebo`, ki jih napolni `api/stran.js` |
+| `clanek.html`, `prijava.html`, `o-strani.html`, `pogoji.html`, `zasebnost.html`, `404.html` | javne strani |
 | `app.js` | skupno jedro: podatki, glava, prijava in vloge, naslovnica, arhiv |
 | `clanek.js`, `racun.js`, `nebo-stran.js` | članek s komentarji, račun, Nebo nocoj |
 | `shared.js` | pravila, ki jih uporabljajo brskalnik in strežniške funkcije (vidnost, datumi, povezave, izris besedila) |
@@ -203,7 +205,7 @@ stran s starim slogom. `npm test` na to opozori.
 | `firebase.js`, `firebase-config.js`, `auth.js` | baza in računi |
 | `consent.js`, `analytics.js`, `icons.js` | soglasje, statistika, ikone |
 | `admin.html`, `admin.js`, `admin-clanek.js`, `admin-skupnost.js`, `admin-nastavitve.js`, `editor.js`, `slike.js` | uredništvo (javne strani ga ne naložijo) |
-| `api/`, `lib/seo.js`, `vercel.json` | strežniške funkcije, naslovi in varnostne glave |
+| `api/`, `lib/`, `vercel.json` | strežniške funkcije, naslovi in varnostne glave |
 | `css/` | `tokens` (barve, mere), `fonts`, `base`, `site`, `besedilo` (besedilo članka, tudi v urejevalniku), `admin` |
 | `assets/` | logotip, pisavi Schibsted Grotesk in Newsreader (licenca OFL), slike, knjižnica za nebo, katalog zvezd |
 | `scripts/`, `test-flow.js` | lokalni strežnik, predstavitvena vsebina, orodja, preizkusi |

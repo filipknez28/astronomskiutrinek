@@ -1,7 +1,7 @@
 /* Nebo nocoj: Sonce, Luna, planeti in dogodki, izračunani za izbrani kraj.
    Računa knjižnica Astronomy Engine (assets/vendor, licenca MIT), brez zunanjih storitev
    in brez letnice v kodi, zato podatki veljajo tudi čez več let.
-   Uporablja jo stran nebo.html. */
+   Uporabljata jo stran /nebo v brskalniku in strežnik (api/stran.js). */
 (function (root, make) {
   if (typeof module === "object" && module.exports) {
     module.exports = make(require("./assets/vendor/astronomy-2.1.19.min.js"), require("./shared.js"));
@@ -297,5 +297,74 @@
     };
   }
 
-  return { PLACES, PLANETS, night, planets, planetText, moon, phases, events, chart, hm, nightLabel };
+  /* ---------- Besede in seznami (stran jih izpiše v brskalniku in na strežniku) ---------- */
+  const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  /* Kdaj je zares temno: astronomska noč brez Lune nad obzorjem. */
+  function moonless(n, m) {
+    const [a, b] = n.dark;
+    if (!a || !b) return [];
+    if (!m.from || m.to <= a || m.from >= b) return [[a, b]];
+    return [[a, m.from], [m.to, b]].filter(([x, y]) => y - x > 30 * MIN);
+  }
+  function skyWords(n, m) {
+    const [a, b] = n.dark;
+    if (!a || !b) return "Tako daleč na severu to noč ne bo prave teme.";
+    const free = moonless(n, m);
+    if (m.lit < 8 || (free.length === 1 && +free[0][0] === +a && +free[0][1] === +b)) return `Prava tema bo od ${hm(a)} do ${hm(b)} in Luna je ne bo motila.`;
+    if (free.length) return `Najtemnejše nebo bo ${free.map(([x, y]) => `od ${hm(x)} do ${hm(y)}`).join(" in ")}, ko Lune ne bo na nebu.`;
+    return m.lit > 55 ? "Vso noč bo sijala svetla Luna, zato bodo vidne le svetlejše zvezde in planeti."
+      : `Luna bo na nebu vso noč, a osvetljena le ${m.lit}\u00a0%.`;
+  }
+  const FIND = { Venera: "Venero" };
+  /* viden Mars, vidna Venera, vidna dva, vidni trije */
+  const visible = (names) => (names.length > 2 ? "vidni" : names.length === 2 || names[0] === "Venera" ? "vidna" : "viden");
+  function planetWords(list) {
+    const seen = list.filter((p) => p.visible && !p.aid);
+    if (!seen.length) return "S prostim očesom to noč ne bo viden noben planet.";
+    const names = (...parts) => seen.filter((p) => parts.includes(p.part));
+    const find = (ps) => S.listed(ps.map((p) => FIND[p.name] || p.name));
+    const long = names("vso noč", "večino noči"), eve = names("zvečer"), mid = names("sredi noči"), dawn = names("proti jutru");
+    const out = [];
+    if (long.length) out.push(`${S.listed(long.map((p) => p.name))} ${long.length === 1 ? "bo" : long.length === 2 ? "bosta" : "bodo"} ${visible(long.map((p) => p.name))} ${long.every((p) => p.part === "vso noč") ? "vso noč" : "večino noči"}.`);
+    const look = [[eve, "zvečer"], [mid, "sredi noči"], [dawn, "proti jutru"]].filter(([ps]) => ps.length);
+    if (look.length) out.push(capital(look.map(([ps, when], i) => `${when} ${i ? "pa" : "poišči"} ${find(ps)}`).join(", ")) + ".");
+    return out.join(" ");
+  }
+  function moonWords(m, n) {
+    if (!m.from) return "To noč je ne bo na nebu.";
+    const risen = m.from - n.set < 8 * MIN, stays = n.rise - m.to < 8 * MIN;
+    if (risen && stays) return "Na nebu vso noč.";
+    if (risen) return `Na nebu že ob mraku, zaide ob ${hm(m.set || m.to)}.`;
+    return stays ? `Vzide ob ${hm(m.rise || m.from)} in sije do jutra.` : `Vzide ob ${hm(m.rise || m.from)}, zaide ob ${hm(m.set || m.to)}.`;
+  }
+  const summary = (n, m, list) => skyWords(n, m) + " " + planetWords(list);
+  const dateLine = (n, place) => `Noč ${nightLabel(n.set).replace(/^v noči /, "")} ${S.dayOf(n.set).slice(0, 4)}, ${place.name}`;
+  function hiddenText(list) {
+    const out = list.filter((p) => !p.visible).map((p) => p.name);
+    return out.length ? `To noč ne ${out.length === 1 ? "bo" : out.length === 2 ? "bosta" : "bodo"} ${visible(out)}: ${S.listed(out)}. Preblizu Sonca ${out.length === 1 ? "je" : out.length === 2 ? "sta" : "so"} ali prenizko nad obzorjem.` : "";
+  }
+  const weekday = (d) => d.toLocaleDateString("sl-SI", { weekday: "long", timeZone: S.ZONE });
+  function phasesHtml(now) {
+    return phases(now, 4).map((f) => `
+      <li>${S.moonSvg(f.p, 14)}<div><strong>${S.esc(f.name)}</strong><span>${weekday(f.date)}, ${S.formatDate(f.date, { year: undefined })} ob ${hm(f.date)}</span></div></li>`).join("");
+  }
+  function eventRows(list) {
+    let year = S.dayOf().slice(0, 4);
+    return list.map((e) => {
+      const d = S.dayOf(e.date), head = d.slice(0, 4) !== year ? `<li class="event-year">${(year = d.slice(0, 4))}</li>` : "";
+      // Noč dogodka: jutranji vrhunec sodi v noč, ki se je začela dan prej.
+      const eve = Number(hm(e.date).split(":")[0]) < 12 && e.kind !== "letni čas" ? S.dayOf(new Date(e.date - DAY)) : d;
+      return head + `
+        <li class="event">
+          <time datetime="${d}"><b>${Number(d.slice(8))}.</b> ${S.esc(e.date.toLocaleDateString("sl-SI", { month: "short", timeZone: S.ZONE }))}</time>
+          <div><h3>${S.esc(e.title)}</h3><p>${S.esc(e.text)}</p></div>
+          <button type="button" class="event-night" data-day="${eve}" aria-label="Pokaži nebo za dogodek: ${S.esc(e.title)}">Pokaži to noč</button>
+        </li>`;
+    }).join("");
+  }
+
+  return {
+    PLACES, PLANETS, night, planets, planetText, moon, phases, events, chart, hm, nightLabel,
+    summary, moonWords, hiddenText, dateLine, phasesHtml, eventRows
+  };
 });

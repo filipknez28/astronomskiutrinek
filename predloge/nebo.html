@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Novice — Astronomski Utrinek</title>
-  <meta name="description" content="Arhiv uredniških astronomskih novic v slovenščini — Astronomski Utrinek." />
+  <title>Nebo nocoj nad Slovenijo: planeti, Luna in utrinki — Astronomski Utrinek</title>
+  <meta name="description" content="Kaj je nocoj vidno na nebu nad Slovenijo: kdaj bo prava tema, kje so planeti, kakšna je Luna in kdaj pridejo utrinki in mrki." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="author" content="Filip Knez" />
   <meta name="theme-color" content="#0c1830" />
-  <link rel="canonical" href="https://astronomskiutrinek.top/novice" />
+  <link rel="canonical" href="https://astronomskiutrinek.top/nebo" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="sl_SI" />
   <meta property="og:site_name" content="Astronomski Utrinek" />
-  <meta property="og:title" content="Novice — Astronomski Utrinek" />
-  <meta property="og:description" content="Arhiv uredniških astronomskih novic v slovenščini." />
-  <meta property="og:url" content="https://astronomskiutrinek.top/novice" />
+  <meta property="og:title" content="Nebo nocoj nad Slovenijo: planeti, Luna in utrinki — Astronomski Utrinek" />
+  <meta property="og:description" content="Kaj je nocoj vidno na nebu nad Slovenijo: kdaj bo prava tema, kje so planeti, kakšna je Luna in kdaj pridejo utrinki in mrki." />
+  <meta property="og:url" content="https://astronomskiutrinek.top/nebo" />
   <meta property="og:image" content="https://astronomskiutrinek.top/assets/deljenje.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -35,10 +35,10 @@
   <link rel="stylesheet" href="/css/base.css?v=9ebc2f8a72" />
   <link rel="stylesheet" href="/css/site.css?v=743f4d12e4" />
   <script type="application/ld+json">
-  {"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","name":"Novice — Astronomski Utrinek","url":"https://astronomskiutrinek.top/novice","inLanguage":"sl","isPartOf":{"@type":"WebSite","name":"Astronomski Utrinek","url":"https://astronomskiutrinek.top/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Domov","item":"https://astronomskiutrinek.top/"},{"@type":"ListItem","position":2,"name":"Novice","item":"https://astronomskiutrinek.top/novice"}]}]}
+  {"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"Nebo nocoj","url":"https://astronomskiutrinek.top/nebo","inLanguage":"sl","isPartOf":{"@type":"WebSite","name":"Astronomski Utrinek","url":"https://astronomskiutrinek.top/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Domov","item":"https://astronomskiutrinek.top/"},{"@type":"ListItem","position":2,"name":"Nebo nocoj","item":"https://astronomskiutrinek.top/nebo"}]}]}
   </script>
 </head>
-<body data-page="news">
+<body data-page="sky">
 <!-- shell:header -->
 <a class="skip-link" href="#glavno">Preskoči na vsebino</a>
 <header class="site-header">
@@ -58,13 +58,13 @@
         <a class="chip" href="/novice?k=Raziskave">Raziskave</a>
       </div>
       <div class="nav-more">
-        <a class="nav-more-link" data-nav="sky" data-nebo href="/nebo">Nebo nocoj</a>
+        <a class="nav-more-link" data-nav="sky" data-nebo href="/nebo" aria-current="page">Nebo nocoj</a>
         <a class="nav-more-link" data-nav="about" href="/o-strani">O strani</a>
         <a class="nav-more-link nav-auth-link" id="navAuthLink" href="/prijava">Prijava</a>
       </div>
     </nav>
     <div class="header-actions">
-      <a class="moon" id="topbarMoon" data-nav="sky" href="/nebo"></a>
+      <a class="moon" id="topbarMoon" data-nav="sky" href="/nebo" aria-current="page"></a>
       <a class="header-link" data-nav="about" href="/o-strani">O strani</a>
       <span class="auth-slot" id="authSlot"></span>
       <button class="nav-toggle" type="button" aria-controls="mainNav" aria-expanded="false" aria-label="Odpri meni">
@@ -76,22 +76,49 @@
 <script>(function(){var h=document.querySelector(".site-header"),w=window.innerWidth;if(h)h.classList.add(w<=860?"is-compact":w<=1180?"is-stacked":"is-wide");})();</script>
 <!-- /shell:header -->
 
-  <main id="glavno" class="news-section news-section-page">
+  <main id="glavno" class="sky-page">
     <div class="container">
-      <div class="section-head">
-        <div>
-          <span class="section-kicker">Arhiv</span>
-          <h1 class="page-title" id="feedTitle">Novice</h1>
-          <p class="section-sub" id="feedInfo" aria-live="polite">Nalagam novice&nbsp;…</p>
+      <header class="sky-head">
+        <div class="sky-intro">
+          <h1 id="skyTitle">Nebo nocoj</h1>
+          <p class="sky-date" id="skyDate">Kaj je vidno na nebu nad Slovenijo</p>
+          <p class="sky-lead" id="skyLead">Računam, kdaj bo prava tema, kje so planeti in kakšna je Luna&nbsp;…</p>
+          <div class="sky-controls">
+            <label class="sky-select"><span>Kraj</span>
+              <select id="skyPlace" class="text-input"></select></label>
+            <div class="sky-days" role="group" aria-label="Izberi noč">
+              <button type="button" class="btn" id="skyPrev" aria-label="Prejšnja noč"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button>
+              <button type="button" class="btn" id="skyToday">Nocoj</button>
+              <button type="button" class="btn" id="skyNext" aria-label="Naslednja noč"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
+            </div>
+          </div>
+          <p class="sky-note hidden" id="skyNote" role="status"></p>
         </div>
-        <input type="search" id="searchInput" class="search-input" placeholder="Išči v arhivu" aria-label="Išči novice" />
-      </div>
+        <figure class="sky-moon-big">
+          <div id="skyMoon"></div>
+          <figcaption id="skyMoonText"></figcaption>
+        </figure>
+      </header>
 
-      <div id="feed" class="news-grid"></div>
-      <div id="feedStatus" class="feed-status hidden"></div>
-      <div class="feed-more hidden" id="feedMore">
-        <button type="button" class="btn" id="feedMoreBtn">Naloži več novic</button>
-      </div>
+    </div>
+    <section class="karta karta-wide" id="skyChart" aria-label="Zvezdna karta"></section>
+    <div class="container">
+      <section aria-labelledby="skyNightTitle">
+        <div class="rail-head"><h2 id="skyNightTitle">Potek noči</h2></div>
+        <div class="night" id="skyNight"></div>
+        <p class="night-out"><span class="night-key">Črta kaže, kdaj je planet na temnem nebu, pika na njej pa, kdaj je najvišje.</span> <span id="skyOut"></span></p>
+      </section>
+
+      <section class="sky-section" aria-labelledby="skyPhasesTitle">
+        <div class="rail-head"><h2 id="skyPhasesTitle">Lunine mene</h2></div>
+        <ol class="sky-phases" id="skyPhases"></ol>
+      </section>
+
+      <section class="sky-section" aria-labelledby="skyEventsTitle">
+        <div class="rail-head"><h2 id="skyEventsTitle">Kaj prihaja</h2></div>
+        <ol class="sky-events" id="skyEvents"></ol>
+        <p class="sky-foot">Izračunano za izbrani kraj s knjižnico Astronomy Engine, ure so po slovenskem času. Oblakov stran ne pozna, zato pred odhodom preveri še vremensko napoved.</p>
+      </section>
     </div>
   </main>
 
@@ -146,10 +173,14 @@
   <script src="/firebase-config.js?v=5dfac6d05e"></script>
   <script src="/consent.js?v=3e6b472108"></script>
   <script src="/analytics.js?v=fed99e7ba7"></script>
-  <script src="/shared.js?v=c913f12e6f"></script>
+  <script src="/shared.js?v=fd04ff4164"></script>
   <script src="/firebase.js?v=7edbb7cc7f"></script>
   <script src="/auth.js?v=bb6a8cc2e0"></script>
   <script src="/icons.js?v=db6ff4d585"></script>
-  <script src="/app.js?v=9da78aec1d"></script>
+  <script src="/app.js?v=abe1c73795"></script>
+  <script src="/assets/vendor/astronomy-2.1.19.min.js"></script>
+  <script src="/nebo.js?v=835e61b239"></script>
+  <script src="/karta.js?v=39fd89de17"></script>
+  <script src="/nebo-stran.js?v=01286d4514"></script>
 </body>
 </html>

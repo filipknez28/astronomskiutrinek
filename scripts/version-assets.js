@@ -9,7 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 
 const ROOT = path.join(__dirname, "..");
-const PAGES = fs.readdirSync(ROOT).filter((f) => f.endsWith(".html"));
+const PAGES = ["", "predloge/"].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith(".html")).map((f) => d + f));
 const REF = /(\s(?:href|src)=")(\/?(?:css\/)?[\w.-]+\.(?:css|js))(?:\?v=[\w-]*)?(")/g;
 
 const hashCache = {};

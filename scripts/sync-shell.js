@@ -7,10 +7,10 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 const PAGES = {
-  "index.html": "home",
-  "novice.html": "news",
+  "predloge/naslovnica.html": "home",
+  "predloge/novice.html": "news",
   "clanek.html": null,
-  "nebo.html": "sky",
+  "predloge/nebo.html": "sky",
   "o-strani.html": "about",
   "prijava.html": null,
   "zasebnost.html": null,

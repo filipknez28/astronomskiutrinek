@@ -1,20 +1,9 @@
 /* Strežniški izris članka (/novica/{id}/{opis}). Iskalniki in omrežja ne zaganjajo skript,
    zato so naslov, opis, slika in besedilo že v HTML. Brskalnik (app.js) doda le komentarje,
    deljenje in sorodne novice. */
-const fs = require("fs");
-const path = require("path");
 const seo = require("../lib/seo");
+const { template, filled } = require("../lib/predloga");
 const { esc } = seo;
-
-const files = {};
-function template(name) {
-  if (!files[name]) {
-    const at = [path.join(__dirname, "..", name), path.join(process.cwd(), name)].find((f) => fs.existsSync(f));
-    if (!at) throw new Error(name + " ni v paketu funkcije");
-    files[name] = fs.readFileSync(at, "utf8");
-  }
-  return files[name];
-}
 
 /* Oznake iz predloge, ki jih nadomestijo podatki članka. */
 const HEAD_TAGS = /\s*(?:<title>[\s\S]*?<\/title>|<meta (?:name="(?:description|robots|author|twitter:card)"|property="og:(?:type|title|description|image)")[^>]*>)/gi;
@@ -63,10 +52,7 @@ function render(a, url) {
   // Zamenjave so funkcije: znak $ v besedilu članka zato ostane znak $.
   let html = template("clanek.html").replace(HEAD_TAGS, "")
     .replace(/<meta charset="UTF-8" \/>/i, (m) => m + "\n" + head(a, url));
-  const fill = (id, inner, attrs) => {
-    html = html.replace(new RegExp(`(<(\\w+)[^>]*\\bid="${id}")([^>]*>)[\\s\\S]*?(</\\2>)`),
-      (m, open, tag, rest, close) => open + (attrs || "") + rest + inner + close);
-  };
+  const fill = (id, inner, attrs) => { html = filled(html, id, inner, attrs); };
   const published = seo.publishedIso(a);
   fill("articleCats", seo.catsOf(a).map((c) => `<a class="badge" href="/novice?k=${encodeURIComponent(c)}">${esc(c)}</a>`).join(""));
   fill("articleDate", esc(seo.formatDate(seo.publishedAt(a))), ` datetime="${esc(published)}"`);
