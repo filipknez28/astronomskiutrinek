@@ -147,7 +147,7 @@ async function loadDesk() {
   ]);
   desk.newRules = !!own;
   desk.rawProfile = profile || {};
-  desk.profile = { ...S.DEFAULT_PROFILE, ...desk.rawProfile };
+  desk.profile = S.profileOf(desk.rawProfile);
   desk.categories = S.normalizeCats(Array.isArray(categories) ? categories : (categories || {}).items);
   desk.navHidden = S.normalizeHidden((categories || {}).navHidden, desk.categories);
   desk.settings = S.normalizeSettings(settings);

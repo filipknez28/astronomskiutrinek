@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-/* Iz assets/brand/mark-favicon.svg naredi favicone (PNG) in /favicon.ico.
+/* Iz assets/brand/mark-favicon.svg naredi favicone (PNG) in /favicon.ico,
+   iz assets/brand/mark.svg pa sliko urednika (urednik.png).
    Uporaba: node scripts/make-favicons.js   (potrebuje Playwright s Chromium) */
 const fs = require("fs");
 const path = require("path");
@@ -37,6 +38,10 @@ function ico(pngs) {
     out[size] = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
     if (size >= 48) fs.writeFileSync(path.join(OUT, `favicon-${size}.png`), out[size]);
   }
+  // Slika urednika je na strani okrogla, zato je znak dovolj majhen, da ga krog ne odreže.
+  await page.setViewportSize({ width: 400, height: 400 });
+  await page.setContent(`<style>body{margin:0;height:400px;display:grid;place-items:center;background:#192c50}svg{width:300px}</style>${fs.readFileSync(path.join(OUT, "mark.svg"), "utf8")}`);
+  await page.screenshot({ path: path.join(OUT, "urednik.png") });
   await browser.close();
   fs.writeFileSync(path.join(ROOT, "favicon.ico"), ico([16, 32, 48].map((s) => ({ size: s, buf: out[s] }))));
   console.log("Favikoni so pripravljeni:", SIZES.filter((s) => s >= 48).map((s) => `favicon-${s}.png`).join(", "), "+ favicon.ico");

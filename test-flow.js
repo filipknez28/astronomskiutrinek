@@ -221,6 +221,8 @@ const tests = {
     check("slovenska množina, številka in beseda ostaneta skupaj", [1, 2, 3, 5, 101, 102, 0].map((n) => S.count(n, forms)).join("|") === "1 komentar|2 komentarja|3 komentarji|5 komentarjev|101 komentar|102 komentarja|0 komentarjev".replace(/ /g, "\u00a0"));
     const dirty = S.contentHtml('<p onclick="x()">Da</p><script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">klik</a><iframe src="https://zlo.si"></iframe>', "a1");
     check("besedilo članka brez skript in dogodkov", dirty.includes("Da") && !/script|onclick|onerror|iframe/i.test(dirty), dirty);
+    const face = (avatar) => S.publicSite({ profile: { name: "A", avatar }, articles: [] }).profile.avatar, own = "data:image/png;base64,iVBORw0KGgo=";
+    check("slika urednika je logotip, dokler ne naloži svoje", face("") === "/assets/brand/urednik.png" && face(own) === `/slika/urednik?v=${S.stamp(own)}`, [face(""), face(own)]);
     const pub = S.publicSite({ profile: { name: "A", email: "skrit@x.si" }, articles: [{ id: "d", title: "D", status: "draft" }, { id: "p", title: "P", status: "published", date: "2026-01-01", content: "x" }] });
     check("javni podatki nimajo osnutkov in besedil", pub.articles.length === 1 && pub.articles[0].id === "p" && !JSON.stringify(pub).includes("skrit@x.si"), pub);
     check("iskanje ne loči šumnikov in velikih črk", S.fold("ČRNA luknja Đ") === "crna luknja d");

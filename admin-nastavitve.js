@@ -234,7 +234,7 @@ async function saveProfile(btn) {
   const next = { ...desk.rawProfile, name, role: fieldText("setRole"), ...(setup.avatar ? { avatar: setup.avatar } : {}) };
   if (!(await work(btn, () => FB.savePart("profile", cleanCopy(next))))) return;
   desk.rawProfile = next;
-  desk.profile = { ...S.DEFAULT_PROFILE, ...next };
+  desk.profile = S.profileOf(next);
   Object.assign(setup, { avatar: "", signed: "" });
   paintSettings();
   toast("Podpis je shranjen.");
